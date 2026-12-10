@@ -1,0 +1,74 @@
+# Fluxo 01 — Onboarding do passageiro
+# Abrir app -> boas-vindas -> telefone -> código SMS -> papel passageiro.
+#
+# Pré-requisitos:
+# - Build do perfil EAS "e2e" (ou "preview") apontando para o Supabase de dev.
+# - Número de teste cadastrado em Supabase Auth > Phone > "Test OTP"
+#   (não envia SMS real; o código é sempre o mesmo). Valores padrão abaixo,
+#   sobrescreva com: maestro test -e PHONE=48999990001 -e OTP=123456 01-onboarding.yaml
+# - O usuário de teste NÃO pode ter papel definido (o seed de dev reseta).
+appId: com.click.app
+name: "01 - Onboarding (passageiro)"
+tags:
+  - smoke
+  - onboarding
+env:
+  PHONE: "48999990001"
+  OTP: "123456"
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true   # iOS: remove sessão salva no SecureStore
+    permissions:
+      location: deny      # o onboarding não pode depender de localização
+
+# Boas-vindas
+- extendedWaitUntil:
+    visible:
+      id: "welcome-start"
+    timeout: 15000
+- tapOn:
+    id: "welcome-start"
+
+# Telefone
+- assertVisible:
+    id: "phone-input"
+- tapOn:
+    id: "phone-input"
+- inputText: ${PHONE}
+- hideKeyboard
+- tapOn:
+    id: "phone-continue"
+
+# Código SMS
+- extendedWaitUntil:
+    visible:
+      id: "code-input"
+    timeout: 15000
+- tapOn:
+    id: "code-input"
+- inputText: ${OTP}
+- hideKeyboard
+- tapOn:
+    id: "code-verify"
+
+# Escolha de papel
+- extendedWaitUntil:
+    visible:
+      id: "role-passenger"
+    timeout: 15000
+- assertVisible:
+    id: "role-driver"
+- assertVisible:
+    id: "role-both"
+- tapOn:
+    id: "role-passenger"
+- tapOn:
+    id: "role-continue"
+
+# Passageiro novo cai em "Minha rotina"
+- extendedWaitUntil:
+    visible:
+      id: "routine-origin"
+    timeout: 10000
+- takeScreenshot: 01-onboarding-fim

@@ -1,0 +1,84 @@
+# Fluxo 02 — Rotina e match
+# Preencher rotina -> ver resultados -> abrir grupo.
+#
+# Pré-requisitos:
+# - Roda o fluxo 01 antes (estado limpo, passageiro recém-criado).
+# - Seed de dev com pelo menos 1 motorista cuja rota base passa perto do par
+#   ORIGIN/DESTINATION abaixo, com vaga livre, desvio <= 8 min e janela de
+#   chegada compatível com ARRIVAL (seed "floripa-trindade-centro").
+# - Build "e2e" com geocoder determinístico (ver docs/qa/testids.md, nota 3).
+appId: com.click.app
+name: "02 - Rotina e match"
+tags:
+  - smoke
+  - match
+env:
+  ORIGIN: "Rua Lauro Linhares, 1000, Trindade, Florianópolis"
+  DESTINATION: "Praça XV de Novembro, Centro, Florianópolis"
+  ARRIVAL: "08:00"
+---
+- runFlow: 01-onboarding.yaml
+
+# Minha rotina
+- tapOn:
+    id: "routine-origin"
+- inputText: ${ORIGIN}
+- hideKeyboard
+- tapOn:
+    id: "routine-destination"
+- inputText: ${DESTINATION}
+- hideKeyboard
+
+# Dias: segunda a sexta
+- tapOn:
+    id: "routine-day-seg"
+- tapOn:
+    id: "routine-day-ter"
+- tapOn:
+    id: "routine-day-qua"
+- tapOn:
+    id: "routine-day-qui"
+- tapOn:
+    id: "routine-day-sex"
+
+# Horário de chegada
+- scrollUntilVisible:
+    element:
+      id: "routine-arrival"
+    direction: DOWN
+    timeout: 5000
+- tapOn:
+    id: "routine-arrival"
+- inputText: ${ARRIVAL}
+- hideKeyboard
+
+# Buscar
+- scrollUntilVisible:
+    element:
+      id: "routine-search"
+    direction: DOWN
+    timeout: 5000
+- tapOn:
+    id: "routine-search"
+
+# Resultados: o matching pode levar alguns segundos
+- extendedWaitUntil:
+    visible:
+      id: "match-card-0"
+    timeout: 20000
+- takeScreenshot: 02-resultados
+
+# Abrir o primeiro grupo
+- tapOn:
+    id: "match-card-0"
+- extendedWaitUntil:
+    visible:
+      id: "group-subscribe"
+    timeout: 10000
+
+# Privacidade: antes de assinar, o detalhe do grupo NÃO pode mostrar
+# o endereço exato do motorista nem de outros passageiros (caso PRV-01).
+# O seed usa o endereço fictício abaixo para o motorista do grupo.
+- assertNotVisible:
+    text: ".*Rua Deputado Antônio Edu Vieira, 1500.*"
+- takeScreenshot: 02-detalhe-grupo

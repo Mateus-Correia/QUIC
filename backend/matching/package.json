@@ -1,0 +1,12 @@
+{
+  "name": "@click/matching",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Motor de matching do Click (carona recorrente). TypeScript puro, sem dependências.",
+  "type": "module",
+  "main": "index.ts",
+  "engines": { "node": ">=22.6" },
+  "scripts": {
+    "test": "node --experimental-strip-types --test test/"
+  }
+}

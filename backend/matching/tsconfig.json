@@ -1,0 +1,18 @@
+{
+  // Só para checagem de tipos (tsc --noEmit). A execução é direta pelo Node 22
+  // com --experimental-strip-types, por isso erasableSyntaxOnly.
+  "compilerOptions": {
+    "target": "es2022",
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "strict": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "noUnusedLocals": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "include": ["*.ts", "test/*.ts"]
+}

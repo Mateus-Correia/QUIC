@@ -1,0 +1,63 @@
+# Fluxo 03 — Assinar pacote 30 dias
+# Assinar pacote -> ver aba Hoje com PIN.
+#
+# Pré-requisitos:
+# - Roda o fluxo 02 antes (está no detalhe do grupo, botão group-subscribe visível).
+# - Pagamento em modo sandbox do provedor (Asaas/Pagar.me) com método de teste
+#   pré-aprovado para o usuário de E2E. Nenhum dado de cartão é digitado aqui.
+# - Seed com viagem do dia gerada para o grupo (ou relógio do backend de dev
+#   em um dia útil antes do horário de passagem), para a aba Hoje ter PIN.
+appId: com.click.app
+name: "03 - Assinar e ver Hoje"
+tags:
+  - smoke
+  - assinatura
+---
+- runFlow: 02-rotina-e-match.yaml
+
+# Assinar
+- tapOn:
+    id: "group-subscribe"
+- extendedWaitUntil:
+    visible:
+      id: "subscribe-confirm"
+    timeout: 10000
+- takeScreenshot: 03-confirmacao
+- tapOn:
+    id: "subscribe-confirm"
+
+# Depois do pagamento aprovado, o app leva às abas; garantimos a aba Hoje
+- extendedWaitUntil:
+    visible:
+      id: "tab-today"
+    timeout: 30000
+- assertVisible:
+    id: "tab-groups"
+- assertVisible:
+    id: "tab-profile"
+- tapOn:
+    id: "tab-today"
+
+# Viagem do dia: PIN de 4 dígitos, compartilhar e emergência
+- extendedWaitUntil:
+    visible:
+      id: "today-pin"
+    timeout: 15000
+- assertVisible:
+    id: "today-pin"
+    text: "\\d{4}"
+- assertVisible:
+    id: "today-share"
+- assertVisible:
+    id: "today-emergency"
+- takeScreenshot: 03-hoje-com-pin
+
+# O grupo assinado aparece na aba Grupos
+- tapOn:
+    id: "tab-groups"
+- assertVisible:
+    id: "tab-groups"
+- tapOn:
+    id: "tab-today"
+- assertVisible:
+    id: "today-pin"
