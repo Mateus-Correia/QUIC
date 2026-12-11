@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform } from 'react-native';
 
 import { Button, Field, Screen, T } from '@/components/ui';
-import { formatPhone } from '@/lib/format';
+import { formatPhone, phoneDigits } from '@/lib/format';
 import { friendlyError, useApp } from '@/store/app-store';
 import { useTheme } from '@/theme';
 
@@ -13,7 +13,7 @@ export default function Phone() {
   const [value, setValue] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const digits = value.replace(/\D/g, '');
+  const digits = phoneDigits(value);
   const valid = digits.length === 11;
 
   return (

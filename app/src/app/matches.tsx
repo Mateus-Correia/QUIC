@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 
 import { GroupCard } from '@/components/group-card';
+import { emptyText } from '@/components/passenger/search-state';
 import { Button, Screen, T } from '@/components/ui';
 import { daysShort, type Group } from '@/data/types';
 import type { EmptyReason } from '@/lib/api';
@@ -10,16 +11,6 @@ import { friendlyError, useApp } from '@/store/app-store';
 import { space, useTheme } from '@/theme';
 
 /** Por que ninguém apareceu, na língua do usuário (códigos do api.md, seção 2). */
-const EMPTY_TEXT: Record<EmptyReason, string> = {
-  no_drivers: 'Ainda não tem motorista fazendo esse trajeto.',
-  out_of_corridor: 'Nenhum motorista passa perto o bastante da sua origem e do seu destino.',
-  no_common_days: 'Os motoristas desse caminho não vão nos dias que você escolheu.',
-  car_full: 'Os carros desse caminho estão lotados no momento.',
-  detour_too_long: 'Te buscar faria o motorista desviar demais do caminho dele.',
-  passenger_delay: 'Te buscar atrasaria demais quem já está no grupo.',
-  time_window: 'Os horários dos motoristas não batem com a sua chegada.',
-};
-
 export default function Matches() {
   const { routine, searchMatches } = useApp();
   const { c } = useTheme();
@@ -89,7 +80,7 @@ export default function Matches() {
 
       {groups.length === 0 ? (
         <View style={{ gap: space.md, marginTop: space.lg }} testID="matches-empty">
-          {empty && <T>{EMPTY_TEXT[empty]}</T>}
+          {empty && <T>{emptyText(empty)}</T>}
           <T muted>
             Vamos te avisar quando alguém fizer esse trajeto. Quanto mais gente pedir, mais rápido aparece um motorista.
           </T>

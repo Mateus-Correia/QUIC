@@ -113,6 +113,7 @@ export type EmptyReason =
   | 'detour_too_long'
   | 'time_window'
   | 'passenger_delay'
+  | 'already_in_group'
   | 'no_drivers';
 
 const pointLabel = (p: ApiPoint, which: 'embarque' | 'desembarque') =>

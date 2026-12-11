@@ -85,6 +85,13 @@ const parseKml = (s: string) => (s.trim() === '' ? null : Number(s.replace(',', 
  * abaixo; botão fixo no rodapé. Com carona publicada, abre preenchido (editar).
  */
 export default function PublishScreen() {
+  const { myRide } = useApp();
+  // A carona pode chegar depois da tela montar (abrir /publish direto, recarregar):
+  // remonta o formulário para ele abrir preenchido em vez de vazio.
+  return <PublishForm key={myRide?.groupId ?? 'new'} />;
+}
+
+function PublishForm() {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -143,6 +150,9 @@ export default function PublishScreen() {
       e['vehicle.kmPerLiter'] = `Consumo: de ${min} a ${max} km/l.`;
     return e;
   }, [origin, destination, stops, days, vehicle]);
+
+  // O servidor recusa trocar uma carona que já tem passageiros ('has_members').
+  const locked = !!myRide && myRide.seatsFilled > 0;
 
   const err = (field: string) => serverFields[field] ?? (submitted ? errors[field] : undefined);
 
@@ -283,6 +293,19 @@ export default function PublishScreen() {
             <T v="h1">{myRide ? 'Editar carona' : 'Publicar carona'}</T>
             <T muted>Seu trajeto de todo dia. Quem estiver no caminho pede para entrar e divide os custos.</T>
           </View>
+
+          {locked && (
+            <View
+              testID="publish-locked"
+              accessibilityRole="alert"
+              style={[styles.lockedNotice, { backgroundColor: c.primarySoft, borderColor: c.primarySoft }]}>
+              <T style={{ fontFamily: fonts.bold }}>Sua carona já tem passageiros</T>
+              <T v="caption" muted>
+                Para mudar trajeto, horário ou veículo, fale com o suporte: quem já assinou precisa ser avisado e
+                reacomodado. Para não rodar por um tempo, use Pausar na tela inicial.
+              </T>
+            </View>
+          )}
 
           <Section title="Trajeto">
             <PlaceField
@@ -523,8 +546,9 @@ export default function PublishScreen() {
           ) : null}
           <Button
             testID="publish-submit"
-            title="Publicar carona"
+            title={myRide ? 'Salvar alterações' : 'Publicar carona'}
             loading={loading}
+            disabled={locked}
             onPress={submit}
             icon={<Icon name="car" size={20} color={c.onPrimary} />}
           />
@@ -632,6 +656,7 @@ const styles = StyleSheet.create({
     paddingLeft: space.md,
     paddingRight: space.xs,
   },
+  lockedNotice: { borderRadius: radius.md, borderWidth: 1, padding: space.md, gap: space.xs },
   bannerClose: { minHeight: 44, justifyContent: 'center', paddingHorizontal: space.sm },
   addStop: {
     flexDirection: 'row',

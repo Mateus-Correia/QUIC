@@ -59,4 +59,10 @@ export const EMPTY_TEXT: Record<EmptyReason, string> = {
   detour_too_long: 'Te buscar faria o motorista desviar demais do caminho dele.',
   passenger_delay: 'Te buscar atrasaria demais quem já está no grupo.',
   time_window: 'Os horários dos motoristas não batem com a sua chegada.',
+  already_in_group: 'Você já está no grupo que faz esse caminho. Veja em Grupos.',
 };
+
+/** Texto do motivo; um motivo novo do servidor (app desatualizado) cai no texto genérico. */
+export function emptyText(reason: string | null | undefined): string {
+  return EMPTY_TEXT[reason as EmptyReason] ?? 'Ninguém fazendo esse trajeto agora.';
+}

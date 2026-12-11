@@ -11,6 +11,7 @@ import {
   View,
   type StyleProp,
   type TextInputProps,
+  type TextProps,
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
@@ -52,6 +53,8 @@ export function T({
   testID?: string;
   selectable?: boolean;
   onPress?: () => void;
+  accessibilityRole?: TextProps['accessibilityRole'];
+  accessibilityLiveRegion?: TextProps['accessibilityLiveRegion'];
 }) {
   const { c } = useTheme();
   return (

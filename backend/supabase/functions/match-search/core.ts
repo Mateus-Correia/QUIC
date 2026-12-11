@@ -38,6 +38,15 @@ export type GroupDetails = {
   maxStops?: number | null;
 };
 
+/** Nome público (LGPD M1): primeiro nome + inicial do último sobrenome ("Marina Souza Lima" → "Marina L."). */
+export function publicName(full: string): string {
+  const parts = full.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'Motorista';
+  if (parts.length === 1) return parts[0];
+  const last = parts[parts.length - 1].replace(/\.$/, '');
+  return `${parts[0]} ${last.charAt(0).toUpperCase()}.`;
+}
+
 /** Grupo do banco → motorista do motor (paradas na ordem atual de embarque/desembarque). */
 export function toDriver(g: GroupDetails): Driver {
   const stops: (Stop & { order: number })[] = [];
@@ -90,31 +99,73 @@ function mostFrequent(reasons: RejectionReason[]): string {
 
 // ---------------------------------------------------------------------------
 // Prévia da rota do motorista (docs/seguranca/lgpd-privacidade.md, M2): o
-// passageiro vê o caminho, mas nunca as pontas (casa e trabalho do motorista).
+// passageiro vê o caminho que vai percorrer, mas nunca as pontas (casa e
+// trabalho do motorista) nem as paradas do motorista fora do seu trecho.
 // ---------------------------------------------------------------------------
-export const PREVIEW_TRIM_METERS = 500;
+/** Corte mínimo em cada ponta; o real é sorteado por grupo entre o mínimo e +PREVIEW_TRIM_JITTER. */
+export const PREVIEW_TRIM_METERS = 800;
+export const PREVIEW_TRIM_JITTER = 500;
 export const PREVIEW_MAX_POINTS = 60;
+/** Espaçamento mínimo da reamostragem: os pontos enviados não são os vértices da rota. */
+const PREVIEW_SPACING_METERS = 150;
 
 const lerp = (a: LatLng, b: LatLng, t: number): LatLng => ({
   lat: a.lat + (b.lat - a.lat) * t,
   lng: a.lng + (b.lng - a.lng) * t,
 });
 
-/** Tira `meters` do começo da polilinha, andando pelos segmentos (o ponto de corte é interpolado). */
-function trimAlong(line: LatLng[], meters: number): LatLng[] {
-  let left = meters;
+/** Hash FNV-1a → [0, 1). Estável por grupo: buscar de novo não ajuda a "tirar a média" do corte. */
+function unitHash(key: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < key.length; i++) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return (h >>> 0) / 2 ** 32;
+}
+
+/** Posição de `p` ao longo da polilinha, em metros desde o começo (projeção no segmento mais próximo). */
+function distanceAlong(line: LatLng[], p: LatLng): number {
+  let best = Infinity;
+  let at = 0;
+  let walked = 0;
   for (let i = 0; i < line.length - 1; i++) {
     const seg = haversineMeters(line[i], line[i + 1]);
-    if (seg > left) return [lerp(line[i], line[i + 1], left / seg), ...line.slice(i + 1)];
-    left -= seg;
+    const r = nearestPointOnSegment(p, line[i], line[i + 1]);
+    if (r.meters < best) {
+      best = r.meters;
+      at = walked + seg * r.t;
+    }
+    walked += seg;
   }
-  return [];
+  return at;
+}
+
+/** Trecho da polilinha entre as distâncias `from` e `to` (metros desde o começo), pontas interpoladas. */
+function sliceAlong(line: LatLng[], from: number, to: number): LatLng[] {
+  const out: LatLng[] = [];
+  let walked = 0;
+  for (let i = 0; i < line.length - 1; i++) {
+    const seg = haversineMeters(line[i], line[i + 1]);
+    const a = walked;
+    const b = walked + seg;
+    if (b >= from && a <= to && seg > 0) {
+      if (out.length === 0) out.push(lerp(line[i], line[i + 1], Math.max(0, (from - a) / seg)));
+      if (b <= to) out.push(line[i + 1]);
+      else {
+        out.push(lerp(line[i], line[i + 1], (to - a) / seg));
+        break;
+      }
+    }
+    walked = b;
+  }
+  return out;
 }
 
 /**
- * Garantia extra para rotas que fazem curva perto de casa: descarta o começo da
- * linha enquanto ele estiver a menos de `meters` (em linha reta) de `center`,
- * cortando exatamente na borda do círculo.
+ * Descarta o começo da linha enquanto ele estiver a menos de `meters` (em linha
+ * reta) de `center`, cortando exatamente na borda do círculo. Cobre rotas que
+ * fazem curva perto de casa.
  */
 function leaveCircle(line: LatLng[], center: LatLng, meters: number): LatLng[] {
   let i = 0;
@@ -132,59 +183,56 @@ function leaveCircle(line: LatLng[], center: LatLng, meters: number): LatLng[] {
   return [lerp(a, b, hi), ...line.slice(i)];
 }
 
-/** Douglas–Peucker com tolerância em metros (mantém sempre as pontas). */
-function douglasPeucker(line: LatLng[], tolMeters: number): LatLng[] {
-  if (line.length <= 2) return line;
-  const keep = line.map((_, i) => i === 0 || i === line.length - 1);
-  const stack: [number, number][] = [[0, line.length - 1]];
-  while (stack.length) {
-    const [s, e] = stack.pop()!;
-    let worst = -1;
-    let max = tolMeters;
-    for (let i = s + 1; i < e; i++) {
-      const d = nearestPointOnSegment(line[i], line[s], line[e]).meters;
-      if (d > max) {
-        max = d;
-        worst = i;
-      }
-    }
-    if (worst >= 0) {
-      keep[worst] = true;
-      stack.push([s, worst], [worst, e]);
-    }
-  }
-  return line.filter((_, i) => keep[i]);
-}
-
-/** Simplifica até caber em `maxPoints`, dobrando a tolerância a cada tentativa. */
-function simplifyLine(line: LatLng[], maxPoints: number): LatLng[] {
-  let tol = 5;
-  let out = douglasPeucker(line, tol);
-  while (out.length > maxPoints) {
-    tol *= 2;
-    out = douglasPeucker(line, tol);
+/** Reamostra a polilinha em passos iguais (no máximo `maxPoints`), sem repetir os vértices originais. */
+function resample(line: LatLng[], maxPoints: number): LatLng[] {
+  const lengths = line.slice(1).map((p, i) => haversineMeters(line[i], p));
+  const total = lengths.reduce((a, b) => a + b, 0);
+  if (total === 0) return [];
+  const n = Math.max(2, Math.min(maxPoints, Math.floor(total / PREVIEW_SPACING_METERS) + 1));
+  const out: LatLng[] = [];
+  let seg = 0;
+  let segStart = 0;
+  for (let k = 0; k < n; k++) {
+    const d = (total * k) / (n - 1);
+    while (seg < lengths.length - 1 && segStart + lengths[seg] < d) segStart += lengths[seg++];
+    const t = lengths[seg] === 0 ? 0 : Math.min(1, (d - segStart) / lengths[seg]);
+    out.push(lerp(line[seg], line[seg + 1], t));
   }
   return out;
 }
 
-const round5 = (p: LatLng): LatLng => ({ lat: Math.round(p.lat * 1e5) / 1e5, lng: Math.round(p.lng * 1e5) / 1e5 });
+const round4 = (p: LatLng): LatLng => ({ lat: Math.round(p.lat * 1e4) / 1e4, lng: Math.round(p.lng * 1e4) / 1e4 });
 
 /**
- * Rota base do motorista sem ~500 m em cada ponta (pela distância percorrida e,
- * por garantia, também em linha reta da casa/trabalho), com no máximo 60 pontos.
- * Rota curta demais para esconder as pontas → lista vazia (o app não desenha).
+ * O que o app desenha do caminho do motorista:
+ *  1. só o trecho entre o embarque e o desembarque deste passageiro (`from`/`to`),
+ *     que ele vai percorrer de qualquer jeito: paradas do motorista fora dele não aparecem;
+ *  2. nada a menos de 800–1300 m (sorteado por grupo, em linha reta) da casa e do
+ *     trabalho do motorista: o corte é desconhecido, então prolongar a linha não leva às pontas;
+ *  3. pontos reamostrados em passos iguais e arredondados a ~10 m (nenhum vértice original).
+ * Sem `from`/`to` usa a rota inteira. Rota curta demais para esconder as pontas → lista vazia.
  */
-export function routePreview(driver: Driver): LatLng[] {
-  const R = PREVIEW_TRIM_METERS;
-  const line = driver.routeLine && driver.routeLine.length >= 2 ? driver.routeLine : [driver.origin, driver.destination];
-  let pts = trimAlong(line, R);
-  pts = trimAlong([...pts].reverse(), R).reverse();
+export function routePreview(driver: Driver, from?: LatLng, to?: LatLng): LatLng[] {
+  const R = PREVIEW_TRIM_METERS + PREVIEW_TRIM_JITTER * unitHash(driver.id);
+  let pts = driver.routeLine && driver.routeLine.length >= 2 ? driver.routeLine : [driver.origin, driver.destination];
+  if (from && to) {
+    const a = distanceAlong(pts, from);
+    const b = distanceAlong(pts, to);
+    if (b <= a) return [];
+    pts = sliceAlong(pts, a, b);
+  }
   pts = leaveCircle(pts, driver.origin, R);
+  pts = leaveCircle([...pts].reverse(), driver.origin, R).reverse();
+  pts = leaveCircle(pts, driver.destination, R);
   pts = leaveCircle([...pts].reverse(), driver.destination, R).reverse();
   if (pts.length < 2) return [];
-  return simplifyLine(pts, PREVIEW_MAX_POINTS).map(round5);
+  // Depois dos cortes nenhum ponto pode sobrar dentro dos círculos (rota que volta para perto de casa).
+  if (pts.some((p) => haversineMeters(p, driver.origin) < R || haversineMeters(p, driver.destination) < R)) {
+    pts = pts.filter((p) => haversineMeters(p, driver.origin) >= R && haversineMeters(p, driver.destination) >= R);
+    if (pts.length < 2) return [];
+  }
+  return resample(pts, PREVIEW_MAX_POINTS).map(round4);
 }
-
 
 /** Roda o motor nos grupos candidatos e monta `matches`/`empty` da resposta (api.md, seção 2). */
 export function buildMatches(request: PassengerRequest, groups: GroupDetails[], limit: number) {
@@ -203,7 +251,7 @@ export function buildMatches(request: PassengerRequest, groups: GroupDetails[], 
       groupId: g.groupId,
       driver: {
         id: g.driver.id,
-        displayName: g.driver.displayName,
+        displayName: publicName(g.driver.displayName),
         avatarUrl: g.driver.avatarUrl,
         rating: g.driver.rating === null ? null : Number(g.driver.rating),
         ratingCount: g.driver.ratingCount,
@@ -224,7 +272,7 @@ export function buildMatches(request: PassengerRequest, groups: GroupDetails[], 
       driverArrival: m.driverArrival,
       timeline: timeline(m, driverById.get(m.driverId)!, userId, provider),
       // Caminho do motorista para o mapa, sem as pontas (LGPD M2).
-      routePreview: routePreview(driverById.get(m.driverId)!),
+      routePreview: routePreview(driverById.get(m.driverId)!, m.pickup.location, m.dropoff.location),
       price: {
         shareCents: cents(p.costShare),
         sharePerRideCents: cents(p.sharePerRide),

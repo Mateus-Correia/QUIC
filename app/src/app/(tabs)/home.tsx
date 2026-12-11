@@ -64,7 +64,7 @@ function ModeSwitch({ mode, onChange }: { mode: Mode; onChange: (m: Mode) => voi
             accessibilityState={{ selected: on }}
             onPress={() => onChange(o.key)}
             style={{
-              minHeight: 36,
+              minHeight: 44,
               paddingHorizontal: 14,
               justifyContent: 'center',
               borderRadius: radius.pill,

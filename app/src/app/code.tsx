@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable } from 'react-native';
 
 import { Button, Field, Screen, T } from '@/components/ui';
 import { formatPhone } from '@/lib/format';
@@ -68,18 +68,24 @@ export default function Code() {
           onChangeText={(t) => setCode(t.replace(/\D/g, ''))}
         />
         {error && (
-          <T v="caption" color={c.danger} testID="code-error">
+          <T v="caption" color={c.danger} testID="code-error" accessibilityRole="alert" accessibilityLiveRegion="polite">
             {error}
           </T>
         )}
         {seconds > 0 ? (
-          <T v="caption" muted>
+          <T v="caption" muted style={{ minHeight: 44, textAlignVertical: 'center' }}>
             Reenviar em {seconds}s
           </T>
         ) : (
-          <T v="caption" color={c.primaryInk} onPress={resend}>
-            Reenviar código
-          </T>
+          <Pressable
+            testID="code-resend"
+            accessibilityRole="button"
+            onPress={resend}
+            style={({ pressed }) => ({ alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+            <T v="body" color={c.primaryInk} style={{ fontWeight: '600' }}>
+              Reenviar código
+            </T>
+          </Pressable>
         )}
       </Screen>
     </KeyboardAvoidingView>

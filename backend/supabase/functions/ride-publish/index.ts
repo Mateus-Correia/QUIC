@@ -65,13 +65,17 @@ Deno.serve(async (req) => {
     const { error } = await admin.rpc('publish_driver_ride', publishParams(userId, v.value, new HaversineProvider()));
     if (error) {
       const e = mapDbError(error);
-      if (e.status === 500) console.error('publish_driver_ride', error);
+      // Só o código: a mensagem do banco pode trazer valores do usuário (ex.: placa).
+      if (e.status === 500) console.error('publish_driver_ride', error.code);
       return fail(e.status, e.code, e.message);
     }
   }
 
   // Devolve a carona como o app a lê (mesma view do loadMyRide), pelo token do usuário.
   const { data: ride, error: readErr } = await userDb.from('my_driver_ride').select('*').maybeSingle();
-  if (readErr) return fail(500, 'internal', readErr.message);
+  if (readErr) {
+    console.error('my_driver_ride', readErr.code);
+    return fail(500, 'internal', 'Não foi possível carregar sua carona agora. Tente de novo.');
+  }
   return json({ ride });
 });

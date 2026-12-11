@@ -8,7 +8,7 @@ import { Icon } from '@/components/passenger/icon';
 import { PlaceRow } from '@/components/passenger/place-row';
 import { RideCard } from '@/components/passenger/ride-card';
 import { idleMap, ridesMap } from '@/components/passenger/ride-map';
-import { EMPTY_TEXT, resetSearchStatus, runSearch, useSearchStatus } from '@/components/passenger/search-state';
+import { emptyText, resetSearchStatus, runSearch, useSearchStatus } from '@/components/passenger/search-state';
 import { BottomSheet } from '@/components/passenger/sheet';
 import { Button, Row, T } from '@/components/ui';
 import { daysShort, type Group } from '@/data/types';
@@ -116,7 +116,7 @@ export function PassengerHome() {
 
         {n === 0 ? (
           <View style={styles.block} testID="home-empty">
-            <T>{EMPTY_TEXT[status.empty ?? 'no_drivers']}</T>
+            <T>{emptyText(status.empty ?? 'no_drivers')}</T>
             <Row style={[styles.notice, { backgroundColor: c.primarySoft }]}>
               <Icon name="bell" size={18} color={c.primaryInk} />
               <T v="body" color={c.primaryInk} style={{ flex: 1 }}>

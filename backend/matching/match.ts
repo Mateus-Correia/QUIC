@@ -300,7 +300,8 @@ export function evaluateDriver(
       driverArrival: formatClock(sched.arrival),
       commonDays,
       occupants,
-      seatsLeft: driver.seats - members.size - 1,
+      // O motorista pode buscar menos gente do que cabe no carro (maxStops).
+      seatsLeft: Math.max(0, Math.min(driver.seats, driver.maxStops ?? driver.seats) - members.size - 1),
       sharedKm: round1(sharedKm),
       monthlyPrice: price.total,
       priceBreakdown: price,

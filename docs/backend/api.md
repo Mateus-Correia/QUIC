@@ -14,7 +14,7 @@ Versão 0.1 (Fase 0). Arquitetura e regras: [`arquitetura.md`](arquitetura.md). 
   ```json
   { "error": { "code": "detour_too_long", "message": "Texto para log, não para o usuário." } }
   ```
-  O app traduz `code` para a mensagem da tela. Códigos comuns: `unauthorized`, `forbidden`, `validation_failed` (com `fields`), `not_found`, `conflict`, `rate_limited`, `match_expired`, `seat_taken`, `payment_failed`, `pin_invalid`, `pin_locked`, `too_late`, `outside_service_area`.
+  O app traduz `code` para a mensagem da tela. Códigos comuns: `unauthorized`, `forbidden`, `invalid_input` (status 400, com `fields` quando o erro é de um campo), `not_found`, `conflict`, `rate_limited`, `match_expired`, `seat_taken`, `payment_failed`, `pin_invalid`, `pin_locked`, `too_late`, `outside_service_area`.
 - Leituras simples (perfil, meus grupos, minhas assinaturas) vão direto pelo `supabase-js` (PostgREST), protegidas pela RLS. As funções abaixo existem onde há regra de negócio.
 
 ---
@@ -53,7 +53,7 @@ Validação: janela ≤ 2 h, `earliest ≤ latest`, ≥ 1 dia, origem e destino 
 ```
 Para `role: "driver"`, `driverRouteStatus` vem `"computing"` e a rota base fica pronta em segundos (fila `driver-route-compute`).
 
-Erros: `422 validation_failed`, `422 outside_service_area`.
+Erros: `400 invalid_input`, `422 outside_service_area`.
 
 ---
 
@@ -265,7 +265,7 @@ Erros:
 - `422 pin_invalid` → `{ "error": { "code": "pin_invalid" }, "triesLeft": 2 }`
 - `423 pin_locked` após 3 erros: passageiro recebe alerta "alguém tentou embarcar com o seu nome?"; check-in só pelo suporte.
 - `409 conflict` se o passageiro avisou ausência ou já embarcou.
-- `422 validation_failed` se a posição do motorista estiver a mais de 500 m do ponto de embarque (antifraude; o app pode reenviar com `"overrideReason"`).
+- `400 invalid_input` se a posição do motorista estiver a mais de 500 m do ponto de embarque (antifraude; o app pode reenviar com `"overrideReason"`).
 
 O desembarque é registrado no `trip-complete` (ou `POST /trip-dropoff { tripId, passengerId }` se o passageiro descer antes).
 

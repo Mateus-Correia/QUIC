@@ -21,6 +21,12 @@ function json(body: unknown, status = 200) {
 function fail(status: number, code: string, message: string) {
   return json({ error: { code, message } }, status);
 }
+/** Erro interno: o detalhe fica no log do servidor, o app recebe só uma mensagem genérica. */
+function internal(where: string, err: { code?: string; message?: string }) {
+  console.error(`match-search ${where}:`, err.code ?? '', err.message ?? '');
+  return fail(500, 'internal', 'Não foi possível buscar agora. Tente de novo.');
+}
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const env = (...names: string[]) => names.map((n) => Deno.env.get(n)).find(Boolean) ?? '';
 const SUPABASE_URL = env('SUPABASE_URL');
@@ -40,18 +46,23 @@ Deno.serve(async (req) => {
   if (userErr || !userData.user) return fail(401, 'unauthorized', 'Token inválido');
   const userId = userData.user.id;
 
-  let body: { routineId?: string; limit?: number } = {};
+  let body: { routineId?: unknown; limit?: unknown } = {};
   try {
     body = await req.json();
   } catch {
     // corpo vazio: usa a rotina ativa de passageiro
   }
-  const limit = Math.min(Math.max(Number(body.limit ?? 10), 1), 20);
+  if (body === null || typeof body !== 'object') body = {};
+  const asked = Number(body.limit ?? 10);
+  const limit = Number.isFinite(asked) ? Math.min(Math.max(Math.trunc(asked), 1), 20) : 10;
+  if (body.routineId !== undefined && (typeof body.routineId !== 'string' || !UUID_RE.test(body.routineId))) {
+    return fail(400, 'invalid_input', 'routineId inválido');
+  }
 
   let q = userDb.from('my_routines').select('*').eq('role', 'passenger');
-  if (body.routineId) q = q.eq('id', body.routineId);
+  if (typeof body.routineId === 'string') q = q.eq('id', body.routineId);
   const { data: routine, error: rErr } = await q.maybeSingle();
-  if (rErr) return fail(500, 'internal', rErr.message);
+  if (rErr) return internal('routine', rErr);
   if (!routine) return fail(404, 'not_found', 'Rotina de passageiro não encontrada');
 
   const request: PassengerRequest = {
@@ -70,7 +81,7 @@ Deno.serve(async (req) => {
     p_destination: ewkt(request.destination),
     p_days: request.days,
   });
-  if (cand.error) return fail(500, 'internal', cand.error.message);
+  if (cand.error) return internal('match_candidates', cand.error);
   const groupIds = (cand.data as { group_id: string; driver_id: string }[])
     .filter((c) => c.driver_id !== userId) // não casar com o próprio carro
     .map((c) => c.group_id);
@@ -82,7 +93,7 @@ Deno.serve(async (req) => {
   }
 
   const det = await admin.rpc('match_group_details', { p_groups: groupIds });
-  if (det.error) return fail(500, 'internal', det.error.message);
+  if (det.error) return internal('match_group_details', det.error);
   const { matches, empty } = buildMatches(request, det.data as GroupDetails[], limit);
   return json({ searchedAt, matches, empty });
 });

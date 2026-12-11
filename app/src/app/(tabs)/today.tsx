@@ -3,7 +3,7 @@ import { Alert, Linking, Platform, Share, View } from 'react-native';
 
 import { RouteTimeline } from '@/components/route-timeline';
 import { Avatar, Button, Card, Pill, Row, Screen, T } from '@/components/ui';
-import { GROUPS } from '@/data/mock';
+import type { Stop } from '@/data/types';
 import { useApp } from '@/store/app-store';
 import { space, useTheme } from '@/theme';
 
@@ -110,53 +110,76 @@ export default function Today() {
 }
 
 function DriverToday() {
-  const { routine } = useApp();
+  const { myRide } = useApp();
   const { c } = useTheme();
-  const g = GROUPS[0];
+
+  if (!myRide) {
+    return (
+      <Screen tabs>
+        <T v="h1">Hoje</T>
+        <Card>
+          <T v="title">Você ainda não publicou sua carona</T>
+          <T muted>Publique seu trajeto de todo dia e quem estiver no caminho pede para entrar.</T>
+          <Button title="Publicar carona" onPress={() => router.push('/publish')} />
+        </Card>
+      </Screen>
+    );
+  }
+
+  // Ainda não há a lista de embarques de cada passageiro no app do motorista:
+  // a linha do tempo mostra o trajeto base (partida → paradas → destino).
+  const departure = myRide.departure ?? '--:--';
+  const stops: Stop[] = [
+    { time: departure, label: myRide.origin.label, kind: 'start' },
+    ...myRide.stops.map((s) => ({ time: '', label: s.label, kind: 'pickup' as const })),
+    { time: myRide.arrival, label: myRide.destination.label, kind: 'end' },
+  ];
+  const paused = myRide.status === 'paused';
+
   return (
     <Screen tabs>
       <View style={{ gap: 2 }}>
         <T v="label" muted>
           Hoje · motorista
         </T>
-        <T v="h1">Saída às {g.stops[0].time}</T>
+        <T v="h1">{paused ? 'Carona pausada' : `Saída às ${departure}`}</T>
         <T muted>
-          {routine.origin || 'Sua casa'} → {routine.destination || 'seu destino'}
+          {myRide.origin.label} → {myRide.destination.label}
         </T>
       </View>
       <Card style={{ backgroundColor: c.primarySoft, borderColor: c.primarySoft }}>
         <Row gap={space.lg}>
           <View style={{ flex: 1 }}>
             <T v="h2" color={c.primaryInk}>
-              {g.seatsTaken}
+              {myRide.seatsFilled}
             </T>
             <T v="caption" muted>
-              passageiros
+              {myRide.seatsFilled === 1 ? 'passageiro' : 'passageiros'}
             </T>
           </View>
           <View style={{ flex: 1 }}>
             <T v="h2" color={c.primaryInk}>
-              +{g.detourMin} min
+              {Math.max(myRide.seats - myRide.seatsFilled, 0)}
             </T>
             <T v="caption" muted>
-              de desvio
+              vagas livres
             </T>
           </View>
           <View style={{ flex: 1 }}>
             <T v="h2" color={c.primaryInk}>
-              R$ {Math.round((g.priceMonth / 1.15) * g.seatsTaken)}
+              {myRide.maxDetourMinutes} min
             </T>
             <T v="caption" muted>
-              rateio do mês
+              desvio máx.
             </T>
           </View>
         </Row>
       </Card>
       <Card>
         <T v="label" muted>
-          Paradas
+          Trajeto
         </T>
-        <RouteTimeline stops={g.stops.map((s) => ({ ...s, me: false }))} />
+        <RouteTimeline stops={stops} />
       </Card>
       <Button title="Iniciar trajeto" onPress={() => Alert.alert('Boa viagem', 'Os passageiros foram avisados de que você saiu.')} />
       <T v="caption" muted center>
