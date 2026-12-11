@@ -8,8 +8,12 @@ export default function TabsLayout() {
     <NativeTabs
       backgroundColor={c.surface}
       indicatorColor={c.primarySoft}
-      tintColor={c.primary}
-      labelStyle={{ selected: { color: c.primary } }}>
+      tintColor={c.primaryInk}
+      labelStyle={{ selected: { color: c.primaryInk } }}>
+      <NativeTabs.Trigger name="home">
+        <NativeTabs.Trigger.Label>Início</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf={{ default: 'map', selected: 'map.fill' }} md="map" />
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="today">
         <NativeTabs.Trigger.Label>Hoje</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf={{ default: 'car', selected: 'car.fill' }} md="directions_car" />

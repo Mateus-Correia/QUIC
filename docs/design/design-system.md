@@ -17,43 +17,40 @@
 
 ---
 
-## 2. Paleta
+## 2. Paleta (amarelo queimado)
 
-### Tema claro (`color`)
-| Token | Hex | Uso | Contraste |
-|---|---|---|---|
-| `primary` | `#0B6E5E` | Botão primário, links, ícone da aba ativa, rota no mapa | 6,2:1 sobre branco |
-| `primaryPressed` | `#085548` | Estado pressionado do primário | 8,7:1 |
-| `primarySoft` | `#E3F2EE` | Fundo de chip selecionado, destaque de card, banner informativo | texto primary sobre ele: 5,3:1 |
-| `onPrimary` | `#FFFFFF` | Texto e ícone sobre `primary` | 6,2:1 |
-| `bg` | `#F7F8F6` | Fundo das telas (off-white levemente quente) | |
-| `surface` | `#FFFFFF` | Cards, folhas (bottom sheets), campos | |
-| `surfaceAlt` | `#EEF1EF` | Campos desabilitados, linhas alternadas, skeleton | |
-| `text` | `#1C2321` | Texto principal (quase preto esverdeado, menos duro que #000) | 15:1 sobre `bg` |
-| `textMuted` | `#5C6764` | Legendas, metadados, placeholders | 5,5:1 sobre `bg`; 5,2:1 sobre `surfaceAlt` |
-| `border` | `#DCE2DF` | Divisórias e contorno de card/campo (decorativo) | |
-| `success` | `#1B7F45` | Confirmado, embarcou, pago | 5,0:1 |
-| `warning` | `#9A5800` | Atraso, última vaga, renovação próxima | 5,6:1 |
-| `danger` | `#C0362F` | Erro, cancelamento, botão de emergência | 5,2:1 |
-| `accent` | `#FFC15E` | **Só preenchimento**: ponto do logo, Badge de impacto, destaque de "novo". Texto sobre accent é sempre `text` (9,9:1). **Nunca** usar accent como cor de texto sobre claro. | |
+Fonte da verdade: `app/src/theme/tokens.json` (`docs/design/tokens.json` é cópia para consulta).
 
-### Tema escuro (`colorDark`)
-| Token | Hex | Observação |
+### Tema claro
+| Token | Hex | Uso |
 |---|---|---|
-| `primary` | `#46D1B2` | Verde-água luminoso; 8,6:1 sobre `surface` |
-| `primaryPressed` | `#2FB596` | |
-| `primarySoft` | `#12332C` | primary sobre ele: 7,2:1 |
-| `onPrimary` | `#0B1A16` | Texto escuro sobre o botão claro (9,4:1) |
-| `bg` / `surface` / `surfaceAlt` | `#0F1513` / `#182120` / `#222D2A` | Profundidade por luminosidade, não por sombra |
-| `text` / `textMuted` | `#E8EEEC` / `#9AA6A2` | 14:1 / 5,6:1 (sobre `surfaceAlt`) |
-| `border` | `#2C3835` | |
-| `success` / `warning` / `danger` | `#5FD68E` / `#FFB547` / `#FF8A80` | Todos ≥ 7:1 sobre `surface` |
-| `accent` | `#FFC15E` | Igual ao claro (é cor de marca) |
+| `primary` | `#C98A12` | **Só preenchimento**: botão primário, chip selecionado, pinos de embarque, rota no mapa |
+| `primaryPressed` | `#A8720C` | Estado pressionado do primário |
+| `primarySoft` | `#F6EBD3` | Fundo de destaque (chip de status, avatar, aba ativa) |
+| `primaryInk` | `#7E5300` | Texto, link e ícone na cor da marca (5,9:1 sobre `surface`) |
+| `onPrimary` | `#1C1609` | Texto sobre `primary` (escuro: ~7:1; branco sobre amarelo não passa no AA) |
+| `bg` / `surface` / `surfaceAlt` | `#FAF7F1` / `#FFFFFF` / `#F1ECE2` | Fundo, cards e folhas, campos/skeleton |
+| `text` / `textMuted` | `#1F1A12` / `#6B6253` | Texto principal / legendas (≥ 5:1 sobre `bg`) |
+| `border` | `#E4DCCC` | Divisórias e contorno decorativo |
+| `success` / `warning` / `danger` | `#2E7D46` / `#9A5800` / `#C0362F` | Estados |
+| `accent` | `#1F1A12` | Ponto do logo (tinta escura) |
+| `mapRoute` / `mapRouteMuted` | `#C98A12` / `#B9AE9A` | Rota escolhida / alternativas no mapa |
 
-### Por que verde-petróleo + âmbar
-- **Verde-petróleo (`#0B6E5E`)** passa calma, confiança e sustentabilidade (menos carros, menos CO₂) sem cair no verde-limão "eco" genérico. Fica longe do preto da Uber, do amarelo da 99, do azul-claro da BlaBlaCar e do ciano do Waze.
-- **Âmbar (`#FFC15E`)** é o "sol da manhã": calor humano, o ponto do passageiro no logo, o toque de alegria nos números de impacto. Usado com parcimônia: **no máximo um elemento âmbar por tela**.
-- Neutros com leve tom verde deixam a interface coesa e menos "hospitalar" que o cinza puro.
+### Tema escuro
+| Token | Hex |
+|---|---|
+| `primary` / `primaryPressed` / `primarySoft` | `#E3A535` / `#C98E1E` / `#3A2C12` |
+| `primaryInk` / `onPrimary` | `#F2C15F` / `#1C1609` |
+| `bg` / `surface` / `surfaceAlt` | `#13100B` / `#1E1A13` / `#2A241A` |
+| `text` / `textMuted` / `border` | `#F3EDE2` / `#B3A894` / `#3A3326` |
+| `success` / `warning` / `danger` | `#6FD08F` / `#FFB547` / `#FF8A80` |
+| `mapRoute` / `mapRouteMuted` | `#E3A535` / `#6E6553` |
+
+### Regras
+- **Amarelo é fundo, não texto.** Texto amarelo sobre claro some; para texto de marca use `primaryInk`.
+- Neutros puxados para o quente (creme, sépia) para o amarelo não parecer "sinal de trânsito".
+- Mapa de fundo claro e dessaturado (OpenFreeMap Positron); a rota em amarelo com contorno escuro é o elemento mais forte da tela.
+- Layout de mobilidade: mapa ocupando a tela, folha inferior (bottom sheet) com a ação principal ("Para onde?" para o passageiro, "Publicar carona" para o motorista).
 
 ---
 

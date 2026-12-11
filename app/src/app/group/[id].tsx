@@ -3,7 +3,7 @@ import { View } from 'react-native';
 
 import { RouteTimeline } from '@/components/route-timeline';
 import { Avatar, Button, Card, Divider, Pill, Row, Screen, T } from '@/components/ui';
-import { compareMonthly, getGroup } from '@/data/mock';
+import { compareMonthly } from '@/data/mock';
 import { daysShort } from '@/data/types';
 import { brl, walk } from '@/lib/format';
 import { useApp } from '@/store/app-store';
@@ -11,8 +11,8 @@ import { space, useTheme } from '@/theme';
 
 export default function GroupDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const group = getGroup(id);
-  const { subscription } = useApp();
+  const { subscription, groupById } = useApp();
+  const group = groupById(id);
   const { c } = useTheme();
 
   if (!group) {
@@ -55,7 +55,7 @@ export default function GroupDetail() {
       </Row>
       <Row gap={6} style={{ flexWrap: 'wrap' }}>
         {group.driver.verified && <Pill label="Identidade e CNH verificadas" tone="success" />}
-        <Pill label={`${group.driver.car} · ${group.driver.plate.slice(0, 3)}-•••`} />
+        <Pill label={group.driver.plate ? `${group.driver.car} · ${group.driver.plate.slice(0, 3)}-•••` : group.driver.car} />
       </Row>
 
       <Card>
@@ -91,6 +91,11 @@ export default function GroupDetail() {
               <T>{m}</T>
             </Row>
           ))}
+          {group.members.length === 0 && group.seatsTaken > 0 && (
+            <T muted>
+              {group.seatsTaken} {group.seatsTaken === 1 ? 'passageiro' : 'passageiros'} (os nomes aparecem depois que você assina)
+            </T>
+          )}
           {free > 0 && (
             <T muted>
               + {free} {free === 1 ? 'vaga livre' : 'vagas livres'}
@@ -100,14 +105,14 @@ export default function GroupDetail() {
       </Card>
 
       <Card style={{ backgroundColor: c.primarySoft, borderColor: c.primarySoft }}>
-        <T v="label" color={c.primary}>
+        <T v="label" color={c.primaryInk}>
           Quanto custa o mês
         </T>
         <Row style={{ justifyContent: 'space-between' }}>
           <T v="bodyLg" style={{ fontWeight: '700' }}>
             Click
           </T>
-          <T v="title" color={c.primary}>
+          <T v="title" color={c.primaryInk}>
             {brl(cmp.click)}
           </T>
         </Row>
@@ -120,7 +125,7 @@ export default function GroupDetail() {
           <T muted>~{brl(cmp.bus)}</T>
         </Row>
         {savingVsUber > 0 && (
-          <T v="caption" color={c.primary}>
+          <T v="caption" color={c.primaryInk}>
             Você economiza cerca de {brl(savingVsUber)} por mês em relação à corrida por app.
           </T>
         )}

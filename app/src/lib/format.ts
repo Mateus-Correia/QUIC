@@ -7,6 +7,7 @@ export function brlCents(value: number) {
 }
 
 export function walk(meters: number) {
+  if (meters === 0) return 'Na sua porta, sem caminhar';
   const min = Math.max(1, Math.round(meters / 80));
   return `${meters} m · ${min} min a pé`;
 }

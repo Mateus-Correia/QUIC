@@ -4,15 +4,16 @@ import { KeyboardAvoidingView, Platform } from 'react-native';
 
 import { Button, Field, Screen, T } from '@/components/ui';
 import { formatPhone } from '@/lib/format';
-import { useApp } from '@/store/app-store';
+import { friendlyError, useApp } from '@/store/app-store';
 import { useTheme } from '@/theme';
 
 export default function Code() {
-  const { phone, verify } = useApp();
+  const { phone, verifyCode, requestCode } = useApp();
   const { c } = useTheme();
   const [code, setCode] = useState('');
   const [seconds, setSeconds] = useState(30);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (seconds <= 0) return;
@@ -20,15 +21,29 @@ export default function Code() {
     return () => clearTimeout(t);
   }, [seconds]);
 
-  const submit = () => {
+  const submit = async () => {
     setLoading(true);
-    // Fase 0: qualquer código de 6 dígitos é aceito. Fase 1: Supabase Auth (OTP por SMS).
-    setTimeout(() => {
-      verify();
-      setLoading(false);
+    setError(null);
+    try {
+      // Sem Supabase (Fase 0) qualquer código de 6 dígitos é aceito.
+      const next = await verifyCode(code);
       router.dismissAll();
-      router.replace('/role');
-    }, 500);
+      router.replace(next);
+    } catch (e) {
+      setError(friendlyError(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const resend = async () => {
+    setError(null);
+    setSeconds(30);
+    try {
+      await requestCode(phone);
+    } catch (e) {
+      setError(friendlyError(e));
+    }
   };
 
   return (
@@ -52,12 +67,17 @@ export default function Code() {
           value={code}
           onChangeText={(t) => setCode(t.replace(/\D/g, ''))}
         />
+        {error && (
+          <T v="caption" color={c.danger} testID="code-error">
+            {error}
+          </T>
+        )}
         {seconds > 0 ? (
           <T v="caption" muted>
             Reenviar em {seconds}s
           </T>
         ) : (
-          <T v="caption" color={c.primary} onPress={() => setSeconds(30)}>
+          <T v="caption" color={c.primaryInk} onPress={resend}>
             Reenviar código
           </T>
         )}

@@ -4,11 +4,15 @@ import { KeyboardAvoidingView, Platform } from 'react-native';
 
 import { Button, Field, Screen, T } from '@/components/ui';
 import { formatPhone } from '@/lib/format';
-import { useApp } from '@/store/app-store';
+import { friendlyError, useApp } from '@/store/app-store';
+import { useTheme } from '@/theme';
 
 export default function Phone() {
-  const { setPhone } = useApp();
+  const { requestCode } = useApp();
+  const { c } = useTheme();
   const [value, setValue] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const digits = value.replace(/\D/g, '');
   const valid = digits.length === 11;
 
@@ -21,9 +25,18 @@ export default function Phone() {
             testID="phone-continue"
             title="Receber código"
             disabled={!valid}
-            onPress={() => {
-              setPhone(digits);
-              router.push('/code');
+            loading={loading}
+            onPress={async () => {
+              setLoading(true);
+              setError(null);
+              try {
+                await requestCode(digits);
+                router.push('/code');
+              } catch (e) {
+                setError(friendlyError(e));
+              } finally {
+                setLoading(false);
+              }
             }}
           />
         }>
@@ -41,6 +54,11 @@ export default function Phone() {
           onChangeText={setValue}
           maxLength={15}
         />
+        {error && (
+          <T v="caption" color={c.danger} testID="phone-error">
+            {error}
+          </T>
+        )}
       </Screen>
     </KeyboardAvoidingView>
   );

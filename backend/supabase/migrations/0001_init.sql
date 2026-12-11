@@ -708,7 +708,8 @@ as $$
     and extensions.st_dwithin(r.path, p_destination, p_corridor_m)
     and extensions.st_linelocatepoint(r.path::extensions.geometry, p_origin::extensions.geometry)
       < extensions.st_linelocatepoint(r.path::extensions.geometry, p_destination::extensions.geometry)
-  order by origin_dist_m + dest_dist_m
+  -- (ORDER BY não aceita expressão sobre aliases da saída: repete as distâncias.)
+  order by extensions.st_distance(r.path, p_origin) + extensions.st_distance(r.path, p_destination)
   limit p_limit;
 $$;
 comment on function public.match_candidates is

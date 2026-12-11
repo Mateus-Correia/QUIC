@@ -169,6 +169,9 @@ export function evaluateDriver(
   const members = new Set(driver.stops.map((s) => s.passengerId));
   if (members.has(request.passengerId)) return reject('already_in_group');
   if (members.size >= driver.seats) return reject('car_full');
+  // Limite de paradas do motorista: para o passageiro, é o mesmo que carro cheio
+  // (mantém os motivos estáveis para o app).
+  if (driver.maxStops !== undefined && members.size >= driver.maxStops) return reject('car_full');
 
   // 3. Corredor (o mesmo critério do ST_DWithin no banco; repetido aqui para uso offline).
   const line = driver.routeLine ?? routePoints(driver.origin, driver.stops, driver.destination);
@@ -189,8 +192,11 @@ export function evaluateDriver(
   parseClock(window.earliest);
   parseClock(window.latest);
 
+  // Desvio máximo: o do motorista (publicado com a carona) tem prioridade sobre o padrão.
+  const maxDetour = driver.maxDetourMinutes ?? opts.maxDriverDetourMinutes;
+
   const check = (stops: Stop[], total: number): RejectionReason | null => {
-    if (total - directMinutes > opts.maxDriverDetourMinutes + EPS) return 'detour_too_long';
+    if (total - directMinutes > maxDetour + EPS) return 'detour_too_long';
     const sched = scheduleBackward(driver.origin, stops, driver.destination, arrival, provider, route);
     for (let i = 0; i < stops.length; i++) {
       const w = stops[i].window;

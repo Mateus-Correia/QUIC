@@ -3,20 +3,28 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, View } from 'react-native';
 
 import { Button, Chip, Field, Row, Screen, T } from '@/components/ui';
-import { DAYS, DAY_NAMES, type DayKey } from '@/data/types';
-import { useApp } from '@/store/app-store';
-import { space } from '@/theme';
+import { searchPlaces, type Place } from '@/data/places';
+import { DAYS, DAY_NAMES, type DayKey, type LatLng } from '@/data/types';
+import { friendlyError, useApp } from '@/store/app-store';
+import { space, useTheme } from '@/theme';
 
 const ARRIVALS = ['07:00', '07:30', '08:00', '08:30', '09:00'];
 
 export default function RoutineScreen() {
-  const { routine, setRoutine, role } = useApp();
+  const { routine, setRoutine, role, online } = useApp();
+  const { c } = useTheme();
   const [origin, setOrigin] = useState(routine.origin);
+  const [originPoint, setOriginPoint] = useState<LatLng | undefined>(routine.originPoint);
   const [destination, setDestination] = useState(routine.destination);
+  const [destinationPoint, setDestinationPoint] = useState<LatLng | undefined>(routine.destinationPoint);
   const [days, setDays] = useState<DayKey[]>(routine.days);
   const [arrival, setArrival] = useState(routine.arrival);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const valid = origin.trim().length > 2 && destination.trim().length > 2 && days.length > 0;
+  // Conectado ao banco, origem e destino precisam de coordenadas (escolhidas na lista).
+  const located = !online || (originPoint && destinationPoint);
+  const valid = origin.trim().length > 2 && destination.trim().length > 2 && days.length > 0 && located;
   const toggle = (d: DayKey) => setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]));
   const isDriver = role === 'driver';
 
@@ -29,9 +37,26 @@ export default function RoutineScreen() {
             testID="routine-search"
             title={isDriver ? 'Publicar meu trajeto' : 'Encontrar meu Click'}
             disabled={!valid}
-            onPress={() => {
-              setRoutine({ origin: origin.trim(), destination: destination.trim(), days, arrival });
-              router.replace(isDriver ? '/today' : '/matches');
+            loading={loading}
+            onPress={async () => {
+              setLoading(true);
+              setError(null);
+              try {
+                await setRoutine({
+                  id: routine.id,
+                  origin: origin.trim(),
+                  destination: destination.trim(),
+                  originPoint,
+                  destinationPoint,
+                  days,
+                  arrival,
+                });
+                router.replace(isDriver ? '/today' : '/matches');
+              } catch (e) {
+                setError(friendlyError(e));
+              } finally {
+                setLoading(false);
+              }
             }}
           />
         }>
@@ -47,16 +72,47 @@ export default function RoutineScreen() {
           label="Saio de"
           placeholder="Ex.: Trindade, R. Lauro Linhares"
           value={origin}
-          onChangeText={setOrigin}
+          onChangeText={(t) => {
+            setOrigin(t);
+            setOriginPoint(undefined);
+          }}
           textContentType="fullStreetAddress"
         />
+        {!originPoint && (
+          <Suggestions
+            testID="routine-origin-suggestion"
+            text={origin}
+            onPick={(p) => {
+              setOrigin(p.label);
+              setOriginPoint({ lat: p.lat, lng: p.lng });
+            }}
+          />
+        )}
         <Field
           testID="routine-destination"
           label="Vou para"
           placeholder="Ex.: Sapiens Parque"
           value={destination}
-          onChangeText={setDestination}
+          onChangeText={(t) => {
+            setDestination(t);
+            setDestinationPoint(undefined);
+          }}
         />
+        {!destinationPoint && (
+          <Suggestions
+            testID="routine-destination-suggestion"
+            text={destination}
+            onPick={(p) => {
+              setDestination(p.label);
+              setDestinationPoint({ lat: p.lat, lng: p.lng });
+            }}
+          />
+        )}
+        {online && !located && origin.length > 2 && destination.length > 2 && (
+          <T v="caption" muted>
+            Escolha origem e destino na lista. Nesta fase o Click atende a Grande Florianópolis.
+          </T>
+        )}
 
         <View style={{ gap: space.xs }}>
           <T v="label" muted>
@@ -87,7 +143,24 @@ export default function RoutineScreen() {
             ))}
           </Row>
         </View>
+        {error && (
+          <T v="caption" color={c.danger} testID="routine-error">
+            {error}
+          </T>
+        )}
       </Screen>
     </KeyboardAvoidingView>
+  );
+}
+
+function Suggestions({ text, onPick, testID }: { text: string; onPick: (p: Place) => void; testID: string }) {
+  const places = searchPlaces(text);
+  if (places.length === 0) return null;
+  return (
+    <Row gap={6} style={{ flexWrap: 'wrap', marginTop: -space.xs }}>
+      {places.map((p, i) => (
+        <Chip key={p.label} testID={`${testID}-${i}`} label={p.label} onPress={() => onPick(p)} />
+      ))}
+    </Row>
   );
 }

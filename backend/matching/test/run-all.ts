@@ -7,3 +7,6 @@ import './insertion.test.ts';
 import './match.test.ts';
 import './pricing.test.ts';
 import './travel.test.ts';
+import './match-search.test.ts';
+import './match-limits.test.ts';
+import './ride-publish.test.ts';

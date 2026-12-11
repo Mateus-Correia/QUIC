@@ -44,6 +44,7 @@ docs/                 Produto, design, segurança, marketing, QA
 1. **Nome:** "Click" tem conflito nas lojas (Click Mobilidade, Click Vai, ClickBus na classe 39). Marketing recomenda **"Clicarona"** (ou "Click Carona"). Ver `docs/marketing/marca.md`.
 2. **Regras de negócio:** carência de renovação, tolerância de atraso/ausência, reembolso proporcional, direito de arrependimento (CDC art. 49), feriados — `docs/qa/casos-criticos.md` marca como "(a confirmar)".
 3. **Gateway de pagamento** (Asaas, Pagar.me ou outro com split e subconta) — Fase 2.
+4. **Desvio máximo × paradas:** o motor conta 1 min parado em cada embarque e desembarque dentro do limite de 8 min de desvio. Cada passageiro custa 2 min só de paradas, então um carro de 4 lugares nunca lota (4 × 2 = 8 min). Opções: não contar as paradas no limite, subir o limite conforme o número de passageiros (ex.: 8 min + 2 por passageiro) ou manter. Ver `backend/matching/match.ts` (`maxDriverDetourMinutes`, `dwellMinutes`).
 
 ## 2. A equipe
 

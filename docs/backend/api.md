@@ -118,6 +118,7 @@ Erros: `422 validation_failed`, `422 outside_service_area`.
   "empty": null
 }
 ```
+- **Campos extras (implementação atual, `backend/supabase/functions/match-search`):** `seatsTotal`, `addedMinutes`, `driverDeparture`, `driverArrival` e `timeline` (`[{ time, kind: "start"|"pickup"|"dropoff"|"end", me }]`: horários de todas as paradas, sem dizer onde ficam as dos outros). Ainda **não** devolve `matchToken`/`expiresAt` (entra com `subscription-create`) nem aplica o limite de 20 buscas/hora.
 - `pickup.mode`: `"door"` (o carro passa na sua porta) ou `"route_point"` (ponto na rota do motorista, a até 400 m a pé). Para `route_point`, o app desenha o trajeto a pé.
 - A lista já vem ordenada (desvio → caminhada → horário → avaliação). `match-card-0` é o primeiro.
 - **Preço = rateio** (`docs/seguranca/regulatorio.md`): `shareCents` é a **cota de rateio** (custo/km × km compartilhados × dias ÷ (passageiros + 1)), repassada ao motorista viagem a viagem; `platformFeeCents` é a **taxa da plataforma** (15%, cobrada à parte). O app mostra as duas linhas separadas e o `memo` em "Como calculamos". Não usar "tarifa", "corrida" nem "ganhos" na interface.

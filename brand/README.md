@@ -20,8 +20,8 @@ O desenho usa só formas geométricas (um arco e um círculo), por isso continua
 ### Cores
 | Uso | Arco | Ponto | Fundo |
 |---|---|---|---|
-| Padrão (fundo claro) | `#0B6E5E` (primary) | `#FFC15E` (accent) | claro / transparente |
-| Invertido (fundo primary) | `#FFFFFF` | `#FFC15E` | `#0B6E5E` |
+| Padrão (fundo claro) | `#C98A12` (primary) | `#1F1A12` (accent) | claro / transparente |
+| Invertido (fundo primary) | `#1F1A12` | `#FFFFFF` | `#C98A12` |
 | Monocromático | uma cor só, com o ponto na mesma cor | | |
 
 O âmbar sobre o verde tem contraste de 3,8:1 (passa no mínimo de 3:1 para elementos gráficos).
@@ -37,9 +37,9 @@ O âmbar sobre o verde tem contraste de 3,8:1 (passa no mínimo de 3:1 para elem
 |---|---|---|
 | `logo.svg` | vetorial | Site, materiais, tela de boas-vindas |
 | `symbol.svg` | vetorial | Avatares, marca d'água, loading |
-| `icon.png` | 1024×1024, fundo sólido `#0B6E5E` | `expo.icon` (iOS e padrão) |
+| `icon.png` | 1024×1024, fundo sólido `#C98A12` | `expo.icon` (iOS e padrão) |
 | `adaptive-icon.png` | 1024×1024, transparente, símbolo branco dentro da área segura de 66% | `android.adaptiveIcon.foregroundImage` |
-| `splash-icon.png` | 512×512, transparente, símbolo verde (~470 px) | plugin `expo-splash-screen` |
+| `splash-icon.png` | 512×512, transparente, símbolo amarelo (~470 px) | plugin `expo-splash-screen` |
 | `favicon.png` | 48×48 | `web.favicon` |
 | `gerar_marca.py` | | Gera todos os arquivos acima a partir da mesma geometria: `python brand/gerar_marca.py` |
 
@@ -49,7 +49,7 @@ O âmbar sobre o verde tem contraste de 3,8:1 (passa no mínimo de 3:1 para elem
   "expo": {
     "icon": "./assets/brand/icon.png",
     "android": {
-      "adaptiveIcon": { "foregroundImage": "./assets/brand/adaptive-icon.png", "backgroundColor": "#0B6E5E" }
+      "adaptiveIcon": { "foregroundImage": "./assets/brand/adaptive-icon.png", "backgroundColor": "#C98A12" }
     },
     "web": { "favicon": "./assets/brand/favicon.png" },
     "plugins": [
@@ -57,11 +57,11 @@ O âmbar sobre o verde tem contraste de 3,8:1 (passa no mínimo de 3:1 para elem
         "image": "./assets/brand/splash-icon.png",
         "imageWidth": 160,
         "resizeMode": "contain",
-        "backgroundColor": "#F7F8F6",
-        "dark": { "image": "./assets/brand/splash-icon.png", "backgroundColor": "#0F1513" }
+        "backgroundColor": "#FAF7F1",
+        "dark": { "image": "./assets/brand/splash-icon.png", "backgroundColor": "#13100B" }
       }]
     ]
   }
 }
 ```
-O foreground do ícone adaptativo é branco e precisa de `backgroundColor` `#0B6E5E`. No tema escuro o splash usa o mesmo símbolo verde sobre `#0F1513`. Se quiserem mais destaque, dá para gerar uma variante com arco `#46D1B2`.
+O foreground do ícone adaptativo é escuro (arco `#1F1A12`, ponto branco) e precisa de `backgroundColor` `#C98A12`. No tema escuro o splash usa o mesmo símbolo amarelo sobre `#13100B`. 

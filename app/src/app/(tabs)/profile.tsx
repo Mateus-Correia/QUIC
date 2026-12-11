@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Alert, View } from 'react-native';
 
 import { Avatar, Button, Card, Divider, Row, Screen, Stat, T } from '@/components/ui';
-import { compareMonthly, getGroup } from '@/data/mock';
+import { compareMonthly } from '@/data/mock';
 import { formatPhone } from '@/lib/format';
 import { useApp } from '@/store/app-store';
 import { space, useTheme } from '@/theme';
@@ -10,9 +10,9 @@ import { space, useTheme } from '@/theme';
 const ROLE_LABEL = { passenger: 'Passageiro', driver: 'Motorista', both: 'Passageiro e motorista' } as const;
 
 export default function Profile() {
-  const { phone, role, subscription, cancelSubscription, signOut } = useApp();
+  const { phone, role, subscription, cancelSubscription, signOut, groupById } = useApp();
   const { c } = useTheme();
-  const group = getGroup(subscription?.groupId);
+  const group = groupById(subscription?.groupId);
 
   // Impacto estimado do mês: 22 viagens de ida e volta.
   const km = (group?.kmShared ?? 0) * 2 * 22;
@@ -32,7 +32,7 @@ export default function Profile() {
       </Row>
 
       <Card style={{ backgroundColor: c.primarySoft, borderColor: c.primarySoft }}>
-        <T v="label" color={c.primary}>
+        <T v="label" color={c.primaryInk}>
           Seu impacto no mês
         </T>
         <Row gap={space.md}>
@@ -84,8 +84,8 @@ export default function Profile() {
       <Button
         title="Sair"
         kind="secondary"
-        onPress={() => {
-          signOut();
+        onPress={async () => {
+          await signOut();
           router.replace('/welcome');
         }}
       />

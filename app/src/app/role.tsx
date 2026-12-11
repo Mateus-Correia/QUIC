@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { Card, Row, Screen, Button, T } from '@/components/ui';
 import type { Role } from '@/data/types';
-import { useApp } from '@/store/app-store';
+import { friendlyError, useApp } from '@/store/app-store';
 import { space, useTheme } from '@/theme';
 
 const OPTIONS: { role: Role; title: string; desc: string; testID: string }[] = [
@@ -17,6 +17,8 @@ export default function RoleScreen() {
   const { setRole } = useApp();
   const { c } = useTheme();
   const [selected, setSelected] = useState<Role | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   return (
     <Screen
@@ -26,15 +28,29 @@ export default function RoleScreen() {
           testID="role-continue"
           title="Continuar"
           disabled={!selected}
-          onPress={() => {
+          loading={loading}
+          onPress={async () => {
             if (!selected) return;
-            setRole(selected);
-            router.replace('/routine');
+            setLoading(true);
+            setError(null);
+            try {
+              await setRole(selected);
+              router.replace('/home');
+            } catch (e) {
+              setError(friendlyError(e));
+            } finally {
+              setLoading(false);
+            }
           }}
         />
       }>
       <T v="h1">Como você vai usar o Click?</T>
       <T muted>Dá para mudar depois no seu perfil.</T>
+      {error && (
+        <T v="caption" color={c.danger}>
+          {error}
+        </T>
+      )}
       <View style={{ gap: space.sm, marginTop: space.sm }}>
         {OPTIONS.map((o) => {
           const on = selected === o.role;

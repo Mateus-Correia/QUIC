@@ -34,7 +34,7 @@ export function RouteTimeline({ stops }: { stops: Stop[] }) {
                 {s.label}
               </T>
               {isMine && (
-                <T v="caption" color={c.primary}>
+                <T v="caption" color={c.primaryInk}>
                   {s.kind === 'pickup' ? 'Você embarca aqui' : 'Você desce aqui'}
                 </T>
               )}

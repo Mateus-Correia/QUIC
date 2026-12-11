@@ -36,7 +36,7 @@ export default function Welcome() {
         {POINTS.map((p) => (
           <Row key={p.n} gap={space.md} style={{ alignItems: 'flex-start' }}>
             <View style={[styles.num, { backgroundColor: c.primarySoft }]}>
-              <T v="body" color={c.primary} style={{ fontWeight: '700' }}>
+              <T v="body" color={c.primaryInk} style={{ fontWeight: '700' }}>
                 {p.n}
               </T>
             </View>

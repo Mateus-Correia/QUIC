@@ -192,8 +192,9 @@ node --experimental-strip-types --test backend/matching/test/
 # checagem de tipos (opcional; usa o tsc que já existe no app)
 app/node_modules/.bin/tsc -p backend/matching/tsconfig.json --typeRoots app/node_modules/@types
 
-# migração (Supabase CLI)
-supabase db reset        # aplica backend/supabase/migrations/*.sql no banco local
+# banco local (Supabase CLI + Docker Desktop), rodando dentro de backend/
+npx supabase start       # sobe o stack e aplica migrations/*.sql + seed.sql
+npx supabase db reset    # recria o banco do zero
 ```
 
 Pendências conhecidas:

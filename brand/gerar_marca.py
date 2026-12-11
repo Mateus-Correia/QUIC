@@ -16,10 +16,10 @@ from PIL import Image, ImageDraw
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 
-PRIMARY = "#0B6E5E"
-ACCENT = "#FFC15E"
+PRIMARY = "#C98A12"
+ACCENT = "#1F1A12"
 WHITE = "#FFFFFF"
-TEXT = "#1C2321"
+TEXT = "#1F1A12"
 
 CX, CY, R, STROKE = 50.0, 50.0, 30.0, 14.0
 ARC_START, ARC_END = 0.0, 270.0  # graus, sentido horário a partir das 3h (y para baixo)
@@ -166,13 +166,13 @@ def write_pngs():
     # O símbolo ocupa ~79% da sua caixa (arco 74 + folga do ponto); por isso a caixa é um pouco maior.
     out = {}
     # icon.png: fundo sólido, símbolo ~62% da arte
-    out["icon.png"] = render(1024, solid, 780, WHITE, ACCENT, "icon.png")
+    out["icon.png"] = render(1024, solid, 780, TEXT, WHITE, "icon.png")
     # adaptive-icon.png: transparente, dentro da área segura de 66% (676 px). Caixa 640 -> desenho ~500 px.
-    out["adaptive-icon.png"] = render(1024, clear, 640, WHITE, ACCENT, "adaptive-icon.png")
+    out["adaptive-icon.png"] = render(1024, clear, 640, TEXT, WHITE, "adaptive-icon.png")
     # splash-icon.png: transparente, símbolo ~512 px (fundo do splash = bg claro)
     out["splash-icon.png"] = render(512, clear, 640, PRIMARY, ACCENT, "splash-icon.png")
     # favicon.png: 48x48, fundo sólido
-    out["favicon.png"] = render(48, solid, 54, WHITE, ACCENT, "favicon.png")
+    out["favicon.png"] = render(48, solid, 54, TEXT, WHITE, "favicon.png")
     return out
 
 

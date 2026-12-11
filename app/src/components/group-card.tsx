@@ -41,7 +41,7 @@ export function GroupCard({ group, onPress, testID }: { group: Group; onPress?: 
           <T v="caption" muted>
             Passa às
           </T>
-          <T v="title" color={c.primary}>
+          <T v="title" color={c.primaryInk}>
             {group.pickup.time}
           </T>
         </View>
@@ -53,9 +53,11 @@ export function GroupCard({ group, onPress, testID }: { group: Group; onPress?: 
         </View>
         <View style={{ gap: 2, flex: 1 }}>
           <T v="caption" muted>
-            Até o ponto
+            {group.pickup.walkMeters === 0 ? 'Embarque' : 'Até o ponto'}
           </T>
-          <T v="title">{Math.max(1, Math.round(group.pickup.walkMeters / 80))} min</T>
+          <T v="title">
+            {group.pickup.walkMeters === 0 ? 'na porta' : `${Math.max(1, Math.round(group.pickup.walkMeters / 80))} min`}
+          </T>
         </View>
       </Row>
 

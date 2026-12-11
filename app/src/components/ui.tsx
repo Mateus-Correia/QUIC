@@ -128,7 +128,7 @@ export function Button({
   const { c } = useTheme();
   const bg = { primary: c.primary, secondary: c.surfaceAlt, ghost: 'transparent', danger: c.danger }[kind];
   const pressedBg = { primary: c.primaryPressed, secondary: c.border, ghost: c.surfaceAlt, danger: c.danger }[kind];
-  const fg = { primary: c.onPrimary, secondary: c.text, ghost: c.primary, danger: '#FFFFFF' }[kind];
+  const fg = { primary: c.onPrimary, secondary: c.text, ghost: c.primaryInk, danger: '#FFFFFF' }[kind];
   const off = disabled || loading;
   return (
     <Pressable
@@ -233,7 +233,7 @@ export function Pill({ label, tone = 'neutral' }: { label: string; tone?: 'neutr
   const { c } = useTheme();
   const map = {
     neutral: { bg: c.surfaceAlt, fg: c.textMuted },
-    primary: { bg: c.primarySoft, fg: c.primary },
+    primary: { bg: c.primarySoft, fg: c.primaryInk },
     warning: { bg: c.surfaceAlt, fg: c.warning },
     success: { bg: c.primarySoft, fg: c.success },
   }[tone];
@@ -290,7 +290,7 @@ export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
         alignItems: 'center',
         justifyContent: 'center',
       }}>
-      <Text style={{ fontFamily: fonts.bold, fontSize: size * 0.38, color: c.primary }}>{initials}</Text>
+      <Text style={{ fontFamily: fonts.bold, fontSize: size * 0.38, color: c.primaryInk }}>{initials}</Text>
     </View>
   );
 }

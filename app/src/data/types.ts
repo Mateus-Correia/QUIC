@@ -32,9 +32,21 @@ export function daysShort(days: DayKey[]) {
 
 export type Role ='passenger' | 'driver' | 'both';
 
+/** Códigos do banco e do motor de matching ('mon'..'sun'). */
+export type DbDay = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+const TO_DB: Record<DayKey, DbDay> = { seg: 'mon', ter: 'tue', qua: 'wed', qui: 'thu', sex: 'fri', sab: 'sat', dom: 'sun' };
+export const toDbDays = (days: DayKey[]) => days.map((d) => TO_DB[d]);
+export const fromDbDays = (days: string[]) =>
+  DAYS.map((d) => d.key).filter((k) => days.includes(TO_DB[k]));
+
+export type LatLng = { lat: number; lng: number };
+
 export type Routine = {
+  id?: string; // id no banco (Fase 1)
   origin: string;
   destination: string;
+  originPoint?: LatLng;
+  destinationPoint?: LatLng;
   days: DayKey[];
   arrival: string; // "08:00"
 };
@@ -70,6 +82,11 @@ export type Group = {
   members: string[];
   stops: Stop[];
   kmShared: number;
+  /** Onde você embarca e desembarca (os seus pontos; vêm da busca na Fase 1). */
+  pickupPoint?: LatLng;
+  dropoffPoint?: LatLng;
+  /** Caminho do motorista sem ~500 m em cada ponta (LGPD M2), para desenhar no mapa. */
+  routePreview?: LatLng[];
 };
 
 export type Subscription = {

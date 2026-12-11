@@ -3,7 +3,7 @@ import { Alert, Linking, Platform, Share, View } from 'react-native';
 
 import { RouteTimeline } from '@/components/route-timeline';
 import { Avatar, Button, Card, Pill, Row, Screen, T } from '@/components/ui';
-import { GROUPS, getGroup } from '@/data/mock';
+import { GROUPS } from '@/data/mock';
 import { useApp } from '@/store/app-store';
 import { space, useTheme } from '@/theme';
 
@@ -17,12 +17,12 @@ function confirmEmergency() {
 }
 
 export default function Today() {
-  const { subscription, role } = useApp();
+  const { subscription, role, groupById } = useApp();
   const { c } = useTheme();
 
   if (role === 'driver') return <DriverToday />;
 
-  const group = getGroup(subscription?.groupId);
+  const group = groupById(subscription?.groupId);
   if (!subscription || !group) {
     return (
       <Screen tabs>
@@ -127,7 +127,7 @@ function DriverToday() {
       <Card style={{ backgroundColor: c.primarySoft, borderColor: c.primarySoft }}>
         <Row gap={space.lg}>
           <View style={{ flex: 1 }}>
-            <T v="h2" color={c.primary}>
+            <T v="h2" color={c.primaryInk}>
               {g.seatsTaken}
             </T>
             <T v="caption" muted>
@@ -135,7 +135,7 @@ function DriverToday() {
             </T>
           </View>
           <View style={{ flex: 1 }}>
-            <T v="h2" color={c.primary}>
+            <T v="h2" color={c.primaryInk}>
               +{g.detourMin} min
             </T>
             <T v="caption" muted>
@@ -143,7 +143,7 @@ function DriverToday() {
             </T>
           </View>
           <View style={{ flex: 1 }}>
-            <T v="h2" color={c.primary}>
+            <T v="h2" color={c.primaryInk}>
               R$ {Math.round((g.priceMonth / 1.15) * g.seatsTaken)}
             </T>
             <T v="caption" muted>

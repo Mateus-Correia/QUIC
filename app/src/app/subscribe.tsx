@@ -3,7 +3,6 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, Card, Divider, Row, Screen, T } from '@/components/ui';
-import { getGroup } from '@/data/mock';
 import { brl, brlCents } from '@/lib/format';
 import { useApp } from '@/store/app-store';
 import { space, useTheme } from '@/theme';
@@ -12,8 +11,8 @@ type Method = 'pix' | 'card';
 
 export default function Subscribe() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const group = getGroup(id);
-  const { subscribe } = useApp();
+  const { subscribe, groupById } = useApp();
+  const group = groupById(id);
   const { c } = useTheme();
   const [method, setMethod] = useState<Method>('pix');
   const [loading, setLoading] = useState(false);

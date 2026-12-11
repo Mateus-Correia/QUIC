@@ -55,6 +55,16 @@ export type Driver = {
   routeLine?: LatLng[];
   /** Custo por km próprio do veículo (sobrescreve o padrão do pricing). */
   costPerKm?: number;
+  /**
+   * Desvio máximo aceito por este motorista, minutos (escolhido ao publicar a carona).
+   * Sem valor, vale `MatchOptions.maxDriverDetourMinutes`.
+   */
+  maxDetourMinutes?: number;
+  /**
+   * Limite de passageiros a buscar (paradas de embarque) neste grupo. Com o limite
+   * atingido o grupo não aceita mais ninguém, mesmo com assento livre. Sem valor: só `seats`.
+   */
+  maxStops?: number;
 };
 
 /** Pedido do passageiro: a "Minha rotina". */
