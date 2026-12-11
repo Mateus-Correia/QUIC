@@ -70,4 +70,4 @@ Requer conta Expo, conta Apple Developer e Google Play Console. Ver `docs/qa/che
 
 ## Memória do projeto
 
-A skill **Graphify** está instalada. No Claude Code, rode `/graphify .` na pasta do projeto para gerar o grafo de conhecimento (`graphify-out/`).
+O **Graphify** gera um grafo de conhecimento do código e da documentação em `graphify-out/` (instalado no `.venv`, ver "Ferramentas Python").

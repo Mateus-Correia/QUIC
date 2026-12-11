@@ -50,7 +50,7 @@ docs/                 Produto, design, segurança, marketing, QA
 
 | Papel | Responsável | Entregáveis | Pasta |
 |---|---|---|---|
-| **Líder técnico / PM** | Claude (principal) | Visão, arquitetura, plano, integração, app base | `docs/00-01`, `app/` |
+| **Líder técnico / PM** | líder técnico | Visão, arquitetura, plano, integração, app base | `docs/00-01`, `app/` |
 | **Design de produto (UX/UI)** | agente `design` | Design system, tokens, fluxos, wireframes das telas, logo e ícone | `docs/design/`, `brand/` |
 | **Marketing e marca** | agente `marketing` | Posicionamento, nome/marca, persona, go-to-market Floripa, conteúdo de lançamento, App Store/Play | `docs/marketing/` |
 | **Segurança, privacidade e regulatório** | agente `seguranca` | Modelo de ameaças, LGPD, segurança do passageiro, antifraude, análise legal da carona paga | `docs/seguranca/` |
