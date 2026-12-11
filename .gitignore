@@ -1,0 +1,11 @@
+# Ambiente virtual Python (ferramentas de desenvolvimento; ver requirements-dev.txt)
+.venv/
+__pycache__/
+*.pyc
+
+# Saída gerada pelo Graphify (grafo, relatório e cache); recrie com /graphify
+graphify-out/
+
+# Sistema e editores
+.DS_Store
+Thumbs.db

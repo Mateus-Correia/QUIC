@@ -47,6 +47,19 @@ Na primeira vez baixa as imagens (alguns minutos). Aplica `backend/supabase/migr
 node --experimental-strip-types --test backend/matching/test/
 ```
 
+## Ferramentas Python (ambiente virtual)
+
+O app e o backend não usam Python. Só as ferramentas de apoio usam: `brand/gerar_marca.py` (ícones e logo) e o Graphify (grafo do projeto em `graphify-out/`). Elas ficam isoladas num ambiente virtual na raiz, fora do Python global:
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+```
+
+- **Gerar a marca:** `.\.venv\Scripts\python.exe brand\gerar_marca.py` (depois copie os PNGs para `app/assets/brand/`).
+- **Consultar o grafo:** `.\.venv\Scripts\graphify.exe query "pergunta"`.
+- `.venv/` e `graphify-out/` não vão para o git.
+
 ## Publicar nas lojas (quando chegar a hora)
 
 ```powershell

@@ -1,0 +1,12 @@
+# Ferramentas Python de desenvolvimento do Click (o app e o backend usam Node/Deno, não Python).
+# Instale dentro do ambiente virtual do projeto:
+#   py -3.13 -m venv .venv
+#   .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+
+# brand/gerar_marca.py: gera ícones e logo a partir da geometria da marca
+pillow==11.3.0
+
+# Graphify: grafo de conhecimento do código e da documentação (graphify-out/)
+graphifyy==0.9.129
+# Parser de SQL para o Graphify ler as migrações do Supabase
+tree-sitter-sql==0.3.13
