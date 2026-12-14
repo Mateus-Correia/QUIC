@@ -53,3 +53,7 @@ export async function aesDecryptAsync(sealed: AESSealedData, key: AESEncryptionK
   const pt = Buffer.concat([d.update(sealed.ciphertext), d.final()]);
   return opts.output === 'base64' ? pt.toString('base64') : new Uint8Array(pt);
 }
+
+export function randomUUID() {
+  return crypto.randomUUID();
+}

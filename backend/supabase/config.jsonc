@@ -120,7 +120,8 @@
   // Email testing server. Emails sent with the local dev setup are not actually sent - rather, they
   // are monitored, and you can view the emails that would have been sent from the web interface.
   "local_smtp": {
-    "enabled": false,
+    // Mailpit: os e-mails de verificação aparecem em http://127.0.0.1:54324 (nada é enviado de verdade).
+    "enabled": true,
     // Port to use for the email testing server web interface.
     "port": 54324,
     // Uncomment to expose additional ports for testing user applications that send emails.
@@ -131,9 +132,10 @@
   },
 
   "storage": {
-    "enabled": false,
+    // Fotos de perfil (bucket "avatars", criado na migração 0006).
+    "enabled": true,
     // The maximum file size allowed (e.g. "5MB", "500KB").
-    "file_size_limit": "50MiB",
+    "file_size_limit": "5MiB",
 
     // Uncomment to configure local storage buckets
     // "buckets": {
@@ -228,7 +230,8 @@
 
     "rate_limit": {
       // Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
-      "email_sent": 2,
+      // Códigos de confirmação de e-mail (o login continua só por SMS).
+      "email_sent": 10,
       // Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
       "sms_sent": 30,
       // Number of anonymous sign-ins that can be made per hour per IP address. Requires enable_anonymous_sign_ins = true.
@@ -284,6 +287,13 @@
       // },
 
       // Uncomment to customize email template
+      // Troca/inclusão de e-mail: o app pede o código de 6 dígitos (não usa link).
+      "template": {
+        "email_change": {
+          "subject": "Click: confirme seu e-mail",
+          "content_path": "./supabase/templates/email-change.html"
+        }
+      },
       // "template": {
       //   "invite": {
       //     "subject": "You have been invited",

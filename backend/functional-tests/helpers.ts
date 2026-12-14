@@ -511,6 +511,7 @@ const STUBS: Record<string, string> = {
   '@react-native-async-storage/async-storage': join(STUB_DIR, 'async-storage.ts'),
   'expo-secure-store': join(STUB_DIR, 'secure-store.ts'),
   'expo-crypto': join(STUB_DIR, 'expo-crypto.ts'),
+  'expo-image-manipulator': join(STUB_DIR, 'image-manipulator.ts'),
   'react-native-url-polyfill/auto': join(STUB_DIR, 'empty.ts'),
 };
 const STUB_FILES: Record<string, string> = {

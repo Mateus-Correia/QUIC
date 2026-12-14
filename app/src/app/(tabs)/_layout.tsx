@@ -6,11 +6,12 @@ import { useTheme } from '@/theme';
 
 export default function TabsLayout() {
   const { c } = useTheme();
-  const { ready, verified, role } = useApp();
+  const { ready, verified, onboarded, role } = useApp();
   // Link direto ou recarga numa aba: espera a sessão e manda para o passo certo,
   // em vez de mostrar a tela errada (passageiro piscando) ou abas sem login.
   if (!ready) return null;
   if (!verified) return <Redirect href="/welcome" />;
+  if (!onboarded) return <Redirect href="/about-you" />;
   if (!role) return <Redirect href="/role" />;
   return (
     <NativeTabs

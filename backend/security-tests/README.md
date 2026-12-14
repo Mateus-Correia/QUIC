@@ -39,7 +39,7 @@ node --experimental-strip-types --test backend/security-tests/
 | 1, 2 | Corrigidas em `match-search/core.ts`: a prévia mostra só o trecho do passageiro, com corte de 800–1300 m sorteado por grupo nas pontas e pontos reamostrados (sem vértices originais). |
 | 3 | Corrigida em `config.jsonc`: e-mail desligado e celular exige OTP. **Falta no painel de produção** e um hook `before_user_created` que só aceite +55 por OTP. |
 | 4, 5, 8, 9, 10 | Corrigidas na migração `0005_security_hardening.sql` (grants por coluna; veículo só pelo `ride-publish`). |
-| 11 | Corrigida em parte: nome público "primeiro nome + inicial" no `match-search` e `avatar_url` só do bucket `avatars`. Falta bloquear nomes reservados ("Suporte Click"). |
+| 11 | Corrigida: o nome público é gerado no banco a partir do nome completo (o app não escreve `display_name`), termos reservados como "Suporte Click" são recusados, e a foto virou `avatar_path`, que só aceita um arquivo na pasta do próprio usuário (0006). |
 | 12 | Corrigida: `routineId` validado (400) e erros 500 sem mensagem do banco. |
 | 14 | Mitigada: `jwt_expiry` 1800 s. O token continua valendo até expirar depois do logout (limite do PostgREST). |
 | 6, 7 | Abertas: exigir conta verificada depende do fluxo de verificação, que ainda não existe; limite de buscas por dia a fazer. |
@@ -67,5 +67,6 @@ node --experimental-strip-types --test backend/security-tests/
 | `edge-functions.test.ts` | JWT ausente/lixo/expirado/`alg=none`/revogado, métodos, CORS, corpo malformado/gigante, validação, IDOR, mass assignment, placa |
 | `match-privacy.test.ts` | o que a resposta da busca revela (outros passageiros, casa/trabalho/paradas do motorista, nome, frequência) |
 | `auth.test.ts` | cadastro sem OTP, login anônimo, limites e CAPTCHA no `config.jsonc` |
+| `conta.test.ts` | aceite dos termos (imutável, só em nome próprio), regras do nome, foto no Storage (pasta, tipo, tamanho), contato de confiança, e-mail confirmado por código sem virar login |
 | `repo.test.ts` | segredos versionados, chave secreta no app, variáveis `EXPO_PUBLIC_`, logs com dados pessoais |
 | `run-all.ts` | ponto de entrada do diretório no Node 22 (carrega todos os arquivos) |

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { Alert, View } from 'react-native';
+import { Alert, Pressable, View } from 'react-native';
 
 import { Avatar, Button, Card, Divider, Row, Screen, Stat, T } from '@/components/ui';
 import { compareMonthly } from '@/data/mock';
@@ -10,7 +10,7 @@ import { space, useTheme } from '@/theme';
 const ROLE_LABEL = { passenger: 'Passageiro', driver: 'Motorista', both: 'Passageiro e motorista' } as const;
 
 export default function Profile() {
-  const { phone, role, subscription, cancelSubscription, signOut, groupById } = useApp();
+  const { phone, role, name, avatarUri, email, emergency, subscription, cancelSubscription, signOut, groupById } = useApp();
   const { c } = useTheme();
   const group = groupById(subscription?.groupId);
 
@@ -21,15 +21,20 @@ export default function Profile() {
 
   return (
     <Screen tabs>
-      <Row gap={space.md}>
-        <Avatar name="Você" size={56} />
-        <View style={{ gap: 2 }}>
-          <T v="h2">Você</T>
-          <T muted>
-            {formatPhone(phone) || 'sem telefone'} · {role ? ROLE_LABEL[role] : '—'}
-          </T>
-        </View>
-      </Row>
+      <Card testID="profile-account" accessibilityLabel="Sua conta: foto, nome, e-mail e contato" onPress={() => router.push('/account')}>
+        <Row gap={space.md}>
+          <Avatar name={name} uri={avatarUri} size={56} />
+          <View style={{ gap: 2, flex: 1 }}>
+            <T v="h2">{name}</T>
+            <T muted numberOfLines={1}>
+              {formatPhone(phone) || 'sem telefone'} · {role ? ROLE_LABEL[role] : '—'}
+            </T>
+            <T v="caption" color={c.primaryInk} style={{ fontWeight: '600' }}>
+              {email ? 'Editar conta' : 'Completar conta: foto e e-mail'}
+            </T>
+          </View>
+        </Row>
+      </Card>
 
       <Card style={{ backgroundColor: c.primarySoft, borderColor: c.primarySoft }}>
         <T v="label" color={c.primaryInk}>
@@ -70,10 +75,14 @@ export default function Profile() {
         <T v="label" muted>
           Segurança
         </T>
-        <T>Contato de confiança</T>
-        <T v="caption" muted>
-          Recebe sua viagem ao vivo quando você toca em Compartilhar ou Emergência.
-        </T>
+        <Pressable accessibilityRole="button" onPress={() => router.push('/account')} style={{ minHeight: 44, gap: 2 }}>
+          <T>Contato de confiança</T>
+          <T v="caption" muted>
+            {emergency
+              ? `${emergency.name} · ${formatPhone(emergency.phone)}`
+              : 'Ninguém ainda. Toque para escolher quem recebe sua viagem ao vivo.'}
+          </T>
+        </Pressable>
         <Divider />
         <T>Verificação de identidade</T>
         <T v="caption" muted>

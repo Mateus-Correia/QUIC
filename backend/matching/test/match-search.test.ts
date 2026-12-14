@@ -15,7 +15,7 @@ const marina: GroupDetails = {
   seats: 4,
   days: [...WEEK],
   arrivalTime: '07:58',
-  driver: { id: 'd-marina', displayName: 'Marina S.', avatarUrl: null, rating: 4.9, ratingCount: 212, verified: true },
+  driver: { id: 'd-marina', displayName: 'Marina S.', avatarPath: null, rating: 4.9, ratingCount: 212, verified: true },
   vehicle: { make: 'Chevrolet', model: 'Onix', color: 'Prata', kmPerLiter: 12.5 },
   origin: { lat: -27.602, lng: -48.5262 },
   destination: { lat: -27.4372, lng: -48.4875 },

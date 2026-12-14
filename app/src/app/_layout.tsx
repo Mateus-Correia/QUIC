@@ -50,6 +50,9 @@ export default function RootLayout() {
           }}>
           <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Screen name="welcome" options={{ headerShown: false }} />
+          <Stack.Screen name="about-you" options={{ headerShown: false, gestureEnabled: false }} />
+          <Stack.Screen name="legal/[doc]" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="account" />
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen name="group/[id]" />
           <Stack.Screen name="search" options={{ presentation: 'fullScreenModal', headerShown: false, animation: 'fade_from_bottom' }} />

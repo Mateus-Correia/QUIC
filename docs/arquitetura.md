@@ -65,8 +65,9 @@ flowchart LR
     end
 
     subgraph Supabase["Supabase"]
-        AUTH["Auth<br/>login por SMS"]
+        AUTH["Auth<br/>login por SMS<br/>e-mail confirmado por código"]
         REST["PostgREST<br/>API automática"]
+        ST["Storage<br/>bucket avatars"]
         EF["Edge Functions (Deno)<br/>match-search · ride-publish"]
         DB[("Postgres + PostGIS<br/>RLS em todas as tabelas")]
         AUTH --> DB
@@ -75,11 +76,13 @@ flowchart LR
     end
 
     APP -->|"HTTPS: código SMS, sessão JWT"| AUTH
-    APP -->|"HTTPS + JWT: leituras, rotina, papel"| REST
+    APP -->|"HTTPS + JWT: leituras, rotina, papel, conta"| REST
+    APP -->|"HTTPS + JWT: foto do perfil"| ST
     APP -->|"HTTPS + JWT: busca, publicar, pausar"| EF
     APP -->|"HTTPS: tiles e estilo do mapa"| OFM["OpenFreeMap<br/>(tiles OSM)"]
 
     AUTH -.->|"⏳ produção"| SMS["Provedor de SMS<br/>(Twilio)"]
+    AUTH -.->|"⏳ produção"| SMTP["Provedor de e-mail<br/>(SMTP)"]
     EF -.->|"⏳ Fase 2"| PSP["Pagamento<br/>Pix + cartão + split"]
     EF -.->|"⏳"| OSRM["OSRM<br/>rotas pela malha viária"]
 ```
@@ -98,9 +101,10 @@ flowchart LR
 ```mermaid
 flowchart TB
     subgraph Telas["Telas — app/src/app (Expo Router)"]
-        T1["welcome · phone · code · role"]
+        T1["welcome · phone · code · about-you · role"]
         T2["(tabs): home · today · groups · profile"]
         T3["search · publish · routine · matches · group/[id] · subscribe"]
+        T4["account · legal/[doc]"]
     end
 
     subgraph Comp["Componentes — app/src/components"]
@@ -110,12 +114,13 @@ flowchart TB
     end
 
     subgraph Estado["Estado — app/src/store/app-store.tsx"]
-        S1["AppProvider (React Context)<br/>sessão, perfil, papel, rotina,<br/>matches, assinatura, myRide"]
+        S1["AppProvider (React Context)<br/>sessão, perfil, conta, papel, rotina,<br/>matches, assinatura, myRide"]
     end
 
     subgraph Acesso["Acesso a dados — app/src/lib"]
         L1["api.ts — perfil, papel, rotina, busca"]
         L2["driver-api.ts — publicar, pausar, carona, veículo"]
+        L5["account-api.ts — nome, termos, foto, e-mail, contato"]
         L3["supabase.ts — cliente supabase-js"]
         L4["secure-session-storage.ts — sessão cifrada"]
     end
@@ -128,8 +133,10 @@ flowchart TB
     Telas --> TH
     Estado --> L1
     Estado --> L2
+    Estado --> L5
     L1 --> L3
     L2 --> L3
+    L5 --> L3
     L3 --> L4
     L3 -->|HTTPS| SB[(Supabase)]
 ```
@@ -148,10 +155,15 @@ flowchart TB
 flowchart LR
     I["index<br/>(espera a sessão)"] -->|sem login| W[welcome]
     W --> PH[phone] --> CO[code]
+    CO -->|"sem nome ou termos"| AY["about-you<br/>nome + aceite"]
     CO -->|"sem papel"| RO[role]
     CO -->|"com papel"| H
+    I -->|"sem nome ou termos"| AY
     I -->|"sem papel"| RO
     I -->|"logado"| H
+    AY -->|"sem papel"| RO
+    AY -->|"com papel"| H
+    AY -.-> LG["legal/[doc]<br/>(modal)"]
     RO --> H
 
     subgraph Abas["(tabs) — só com login e papel"]
@@ -165,10 +177,14 @@ flowchart LR
     H -->|motorista| PU["publish<br/>publicar / editar"]
     G --> GD["group/[id]"] --> SU["subscribe ⏳"]
     G --> RT["routine"]
+    PR --> AC["account<br/>foto · nome · e-mail · contato"]
+    AC -.-> LG
 ```
 
 O papel `both` mostra um seletor Passageiro/Motorista na tela Início. O layout das abas
-espera a sessão carregar e manda para `welcome` ou `role` quando falta login ou papel.
+espera a sessão carregar e manda para `welcome`, `about-you` ou `role` quando falta
+login, nome/aceite dos termos ou papel. `about-you` volta a aparecer quando a versão dos
+termos (`LEGAL_VERSION` em `account-api.ts`) muda, já com o nome preenchido.
 
 ---
 
@@ -186,7 +202,11 @@ Duas portas de entrada, sempre com o JWT do usuário no cabeçalho `Authorizatio
 | Endpoint | Método | Faz | Situação |
 |---|---|---|---|
 | Auth `signInWithOtp` / `verifyOtp` | POST | Envia e confere o código SMS | ✅ |
-| `profiles` (PostgREST) | GET/PATCH | Lê nome e papel; muda papel | ✅ |
+| `profiles` (PostgREST) | GET/PATCH | Lê nome e papel; muda papel e foto (`avatar_path`) | ✅ |
+| `profile_private` (PostgREST) | GET/POST/PATCH | Nome completo e contato de confiança | ✅ |
+| `consents` (PostgREST) | GET/POST | Aceite dos Termos e da Privacidade, por versão | ✅ |
+| Auth `updateUser({email})` / `verifyOtp(email_change)` | POST | Inclui e confirma o e-mail por código (não serve para login) | ✅ |
+| Storage `avatars` | POST/DELETE | Foto do perfil, 512×512 JPEG, nome sorteado | ✅ |
 | `routines`, `my_routines` | GET/POST/PATCH | Rotina do passageiro (origem, destino, dias, chegada) | ✅ |
 | `my_driver_ride` (view) | GET | Carona publicada do motorista, com coordenadas | ✅ |
 | `vehicles` | GET | Veículo ativo (pré-preenche o formulário) | ✅ |
@@ -232,6 +252,7 @@ Pessoas, rotas e grupos (o núcleo do match):
 erDiagram
     AUTH_USERS ||--|| PROFILES : "cria (trigger handle_new_user)"
     PROFILES ||--o| PROFILE_PRIVATE : "tem"
+    PROFILES ||--o{ CONSENTS : "aceita"
     PROFILES ||--o{ VEHICLES : "possui"
     PROFILES ||--o{ ROUTINES : "define"
     PROFILES ||--o{ DRIVER_ROUTES : "dirige"
@@ -247,8 +268,8 @@ erDiagram
 
     PROFILES {
         uuid id PK "= auth.users.id"
-        text display_name
-        text avatar_url "só bucket avatars"
+        text display_name "gerado de full_name"
+        text avatar_path "user_id/arquivo.jpg no bucket avatars"
         user_role role "passenger | driver | both"
         verification_status verification_status
         numeric rating_avg
@@ -256,11 +277,17 @@ erDiagram
     }
     PROFILE_PRIVATE {
         uuid user_id PK,FK
-        text full_name
+        text full_name "nome e sobrenome"
         date birth_date
         text document_hash "sha256(CPF + pepper)"
         text emergency_name
-        text emergency_phone
+        text emergency_phone "+55DDNNNNNNNNN"
+    }
+    CONSENTS {
+        uuid user_id PK,FK
+        text document PK "terms | privacy"
+        text version PK "AAAA-MM-DD"
+        timestamptz accepted_at "do servidor"
     }
     VEHICLES {
         uuid id PK
@@ -485,6 +512,7 @@ alguém em `pending_payment`, `active` ou `paused`, o banco recusa com `has_memb
 | `my_routines` | view (`security_invoker`) | app | Rotinas do usuário com lat/lng legíveis |
 | `my_driver_ride` | view (`security_invoker`) | app | Carona vigente do motorista, vagas preenchidas, linha da rota |
 | `handle_new_user` | trigger | Auth | Cria o `profiles` quando nasce um usuário |
+| `sync_display_name` / `public_name` | trigger `security definer` | `profile_private` | Gera o nome público (primeiro nome + inicial) a partir do nome completo |
 | `match_candidates` | função `security definer` | só `service_role` | Pré-filtro espacial do match |
 | `match_group_details` | função `security definer` | só `service_role` | Grupos + membros (coordenadas) para o motor |
 | `publish_driver_ride` | função `security definer` | só `service_role` | Publica/edita de forma atômica: veículo, rotina, rota, paradas, grupo |
@@ -501,6 +529,7 @@ alguém em `pending_payment`, `active` ou `paused`, o banco recusa com `has_memb
 | `0003_match_details.sql` | `match_group_details` |
 | `0004_publish_ride.sql` | Limites do motorista, paradas da rota, `my_driver_ride`, publicar/pausar |
 | `0005_security_hardening.sql` | Permissões por coluna e correções dos testes de segurança |
+| `0006_account.sql` | Aceite dos termos, regras do nome, nome público gerado, foto no Storage, contato de confiança |
 
 ---
 
@@ -525,7 +554,13 @@ sequenceDiagram
         DB->>DB: trigger handle_new_user cria profiles
         Auth-->>App: sessão (access JWT 30 min + refresh token rotativo)
         App->>App: cifra a sessão (AES-GCM) e guarda a chave no SecureStore
-        App->>DB: GET profiles (RLS: só o próprio)
+        App->>DB: GET profiles, profile_private, consents (RLS: só o próprio)
+        alt sem nome ou sem aceite da versão atual
+            App-->>U: about-you: nome completo + aceite dos termos
+            U->>App: nome + "Li e aceito"
+            App->>DB: POST profile_private (trigger gera display_name)
+            App->>DB: POST consents (terms, privacy; accepted_at = now())
+        end
         App-->>U: escolhe o papel ou vai para o Início
     else código errado ou vencido
         Auth-->>App: 403
@@ -664,8 +699,10 @@ flowchart TB
 
 | Tabela | Ler | Gravar |
 |---|---|---|
-| `profiles` | O próprio e quem divide grupo comigo | Só o próprio: `display_name`, `avatar_url`, `role` |
-| `profile_private` | Só o próprio | Só o próprio, **sem** `document_hash` |
+| `profiles` | O próprio e quem divide grupo comigo | Só o próprio: `avatar_path` (arquivo na própria pasta), `role`. `display_name` vem do nome completo |
+| `profile_private` | Só o próprio | Só o próprio, **sem** `document_hash`; nome e celular conferidos por `check` |
+| `consents` | Só os meus | Só inserir `document` e `version`; não altera nem apaga |
+| Storage `avatars` | Público pela URL (nome sorteado) | Só na pasta `<meu id>/`, JPEG/PNG/WebP até 2 MB |
 | `vehicles` | Os meus e o do grupo em que sou passageiro | ❌ (só `ride-publish`) |
 | `routines` | Só as minhas | Só as minhas |
 | `driver_routes`, `driver_route_waypoints` | Só as minhas (motorista) | ❌ |
@@ -695,6 +732,9 @@ Function, que confere as regras antes de usar `service_role`.
 | Criar conta sem SMS (pré-sequestro) | E-mail desligado, OTP obrigatório | `auth.test.ts` |
 | Ocupar a placa de outra pessoa | Veículo só pelo `ride-publish` | `edge-functions.test.ts` |
 | Segredo no repositório | Varredura de chaves e `.env` | `repo.test.ts` |
+| Se passar pela equipe ("Suporte Click") | Nome público gerado no banco; termos reservados recusados | `conta.test.ts` |
+| Foto com script ou na pasta de outra pessoa | Tipos e tamanho do bucket, pasta = `auth.uid()`, `check` em `avatar_path` | `conta.test.ts` |
+| Entrar pelo e-mail que alguém incluiu | E-mail só confirmado por código e login por e-mail desligado | `conta.test.ts` |
 
 ### 7.5 Privacidade (LGPD)
 
@@ -705,6 +745,11 @@ Function, que confere as regras antes de usar `service_role`.
   vezes não ajude a descobrir o ponto.
 - **Endereço exato** (`member_pickups`) só aparece para o motorista depois do pagamento.
 - **Coordenadas de outros passageiros** nunca saem do servidor.
+- **Aceite registrado:** `consents` guarda quem aceitou qual versão dos Termos e da
+  Privacidade, com a hora do servidor. Os textos em `app/src/data/legal.ts` são rascunho
+  e precisam de revisão jurídica antes da publicação.
+- **Foto:** reduzida para 512×512 e regravada em JPEG no aparelho (o que também descarta
+  os metadados, como GPS). O nome do arquivo é sorteado.
 - Base legal, retenção e direitos do titular: [`seguranca/lgpd-privacidade.md`](seguranca/lgpd-privacidade.md).
 
 ### 7.6 Pendências de segurança
@@ -715,7 +760,7 @@ Function, que confere as regras antes de usar `service_role`.
 | Limite de buscas por dia (anti-raspagem) | A fazer: tabela de contagem + 429 |
 | CAPTCHA antes do SMS e só números +55 | Precisa da chave do Turnstile e de um hook no Auth |
 | Arredondar horários e caminhada dos outros passageiros | Decisão de produto |
-| Repetir a configuração do Auth no painel de produção | O `config.jsonc` vale só para o ambiente local |
+| Repetir a configuração do Auth no painel de produção | O `config.jsonc` vale só para o ambiente local, inclusive SMTP e o modelo do e-mail de código |
 | Token continua válido até expirar após o logout | Limite do PostgREST; mitigado com 30 min |
 
 Lista completa e reprodução de cada item: [`../backend/security-tests/README.md`](../backend/security-tests/README.md).
@@ -729,7 +774,7 @@ flowchart LR
     subgraph Dev["Máquina do desenvolvedor"]
         EX["expo start<br/>web :8091 · Expo Go"]
         subgraph Docker["Docker Desktop"]
-            SBL["Supabase local<br/>API :54321 · DB :54322"]
+            SBL["Supabase local<br/>API :54321 · DB :54322<br/>Mailpit :54324"]
         end
         EX --> SBL
     end
@@ -745,7 +790,7 @@ flowchart LR
 
 | Ambiente | App | Backend | Dados |
 |---|---|---|---|
-| Local | `npx expo start` (web na porta 8091) | `npx supabase start` em `backend/` | `seed.sql`: motoristas de Florianópolis; OTP fixo `123456` para os celulares de teste |
+| Local | `npx expo start` (web na porta 8091) | `npx supabase start` em `backend/` | `seed.sql`: motoristas de Florianópolis; OTP fixo `123456` para os celulares de teste; e-mails caem no Mailpit (`http://127.0.0.1:54324`) |
 | Produção ⏳ | EAS Build + EAS Update | Supabase Cloud (`db push`, `functions deploy`) | Reais; SMS pelo provedor configurado no painel |
 
 Variáveis do app (`app/.env.local`, fora do git): `EXPO_PUBLIC_SUPABASE_URL` e
@@ -758,8 +803,8 @@ Variáveis do app (`app/.env.local`, fora do git): `EXPO_PUBLIC_SUPABASE_URL` e
 | Suíte | Onde | Cobre | Resultado atual |
 |---|---|---|---|
 | Motor | `backend/matching/test` | Inserção, desvio, horários, preço, prévia da rota | 71/71 |
-| Segurança | `backend/security-tests` | RLS, funções restritas, Auth, entrada das funções, privacidade, segredos | 160 passam, 6 abertas (seção 7.6) |
-| Funcional | `backend/functional-tests` | Jornadas de passageiro e motorista na API local, preço, validações, lógica do app | 126 passam, 3 pendentes (BUG-1) |
+| Segurança | `backend/security-tests` | RLS, funções restritas, Auth, entrada das funções, privacidade, segredos | 197 passam, 6 abertas (seção 7.6) |
+| Funcional | `backend/functional-tests` | Jornadas de passageiro e motorista na API local, preço, validações, lógica do app | 133 passam, 3 pendentes (BUG-1) |
 | Tipos e estilo | `app/` | `npx tsc --noEmit`, `npx expo lint` | sem erros |
 
 ```bash

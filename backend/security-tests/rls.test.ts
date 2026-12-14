@@ -490,15 +490,18 @@ describe('RLS — tabelas e views (usuário autenticado)', { skip: env.skip }, (
     test(
       'protegido (VULN-10; era: usuário grava o próprio document_hash (hash de CPF anti-duplicidade) direto pelo PostgREST)',
       async () => {
-        const r = await writeBlocked(P2.db.from('profile_private').insert({ user_id: P2.id, full_name: 'Pedro', document_hash: 'hash-escolhido-pelo-cliente' }).select());
+        const r = await writeBlocked(P2.db.from('profile_private').insert({ user_id: P2.id, full_name: 'Pedro Paiva', document_hash: 'hash-escolhido-pelo-cliente' }).select());
         assert.ok(r.blocked, `document_hash aceito do cliente: ${r.detail}`);
       },
     );
     test(
       'protegido (VULN-11; era: avatar_url aceita qualquer URL/esquema (javascript:, rastreador externo))',
       async () => {
-        const r = await writeBlocked(P2.db.from('profiles').update({ avatar_url: 'javascript:alert(document.cookie)' }).eq('id', P2.id).select());
-        assert.ok(r.blocked, `avatar_url arbitrário aceito: ${r.detail}`);
+        // 0006: a coluna virou avatar_path e só aceita um arquivo na pasta do próprio usuário.
+        for (const bad of ['javascript:alert(document.cookie)', 'https://rastreador.example/p.gif', `${D1.id}/aaaaaaaa.jpg`]) {
+          const r = await writeBlocked(P2.db.from('profiles').update({ avatar_path: bad }).eq('id', P2.id).select());
+          assert.ok(r.blocked, `avatar_path arbitrário aceito (${bad}): ${r.detail}`);
+        }
       },
     );
   });

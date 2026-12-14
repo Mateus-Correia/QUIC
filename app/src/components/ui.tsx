@@ -1,4 +1,5 @@
 import * as Haptics from 'expo-haptics';
+import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -275,8 +276,20 @@ export function Field({ label, icon, ...props }: TextInputProps & { label: strin
 
 /* ---------- Diversos ---------- */
 
-export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
+export function Avatar({ name, size = 44, uri }: { name: string; size?: number; uri?: string | null }) {
   const { c } = useTheme();
+  const box = { width: size, height: size, borderRadius: size / 2 };
+  if (uri) {
+    return (
+      <Image
+        source={{ uri }}
+        style={[box, { backgroundColor: c.primarySoft }]}
+        contentFit="cover"
+        transition={150}
+        accessibilityLabel={`Foto de ${name}`}
+      />
+    );
+  }
   const initials = name
     .split(' ')
     .map((p) => p[0])
@@ -284,15 +297,7 @@ export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
     .join('')
     .toUpperCase();
   return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        backgroundColor: c.primarySoft,
-        alignItems: 'center',
-        justifyContent: 'center',
-      }}>
+    <View style={[box, { backgroundColor: c.primarySoft, alignItems: 'center', justifyContent: 'center' }]}>
       <Text style={{ fontFamily: fonts.bold, fontSize: size * 0.38, color: c.primaryInk }}>{initials}</Text>
     </View>
   );

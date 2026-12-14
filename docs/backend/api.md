@@ -19,6 +19,19 @@ Versão 0.1 (Fase 0). Arquitetura e regras: [`arquitetura.md`](arquitetura.md). 
 
 ---
 
+## 0. Conta — Supabase Auth, PostgREST e Storage (sem Edge Function)
+
+| Ação | Como | Regras no servidor |
+|---|---|---|
+| Entrar / criar conta | `auth.signInWithOtp({ phone })` + `auth.verifyOtp({ phone, token, type: 'sms' })` | Só celular. Login e cadastro por e-mail desligados. |
+| Nome completo | `profile_private` (insert/update `full_name`) | Nome e sobrenome, só letras; termos como "Click", "Suporte" e "Admin" são recusados. O banco deriva `profiles.display_name` ("Ana R."); o app não escreve o nome público. |
+| Aceitar termos | insert em `consents` `{ document: 'terms' \| 'privacy', version: 'AAAA-MM-DD' }` | `user_id` e `accepted_at` vêm do servidor. Não há update nem delete. |
+| Incluir / trocar e-mail | `auth.updateUser({ email })` → código de 6 dígitos no e-mail → `auth.verifyOtp({ email, token, type: 'email_change' })` | O e-mail só vale depois do código. Serve para avisos e recibos; não entra no login. |
+| Foto | upload em `avatars/<userId>/<nome aleatório>.jpg` (Storage), depois update `profiles.avatar_path` | Até 2 MB, JPEG/PNG/WebP, só na própria pasta. `avatar_path` precisa começar pelo id do dono. A URL é `<SUPABASE_URL>/storage/v1/object/public/avatars/<avatar_path>`. |
+| Contato de confiança | `profile_private` (`emergency_name`, `emergency_phone`) | Celular em E.164: `+55DDNNNNNNNNN`. |
+
+---
+
 ## 1. Rotina — `POST /routine-upsert`
 
 Cria ou substitui a rotina ativa do usuário para o papel informado.
@@ -76,7 +89,7 @@ Erros: `400 invalid_input`, `422 outside_service_area`.
       "driver": {
         "id": "a1f0…",
         "displayName": "Ana R.",
-        "avatarUrl": "https://…/avatar.jpg",
+        "avatarPath": "a1f0…/k3J9xQ2m.jpg",
         "rating": 4.9,
         "ratingCount": 132,
         "verified": true
@@ -197,7 +210,7 @@ Erros: `410 match_expired` (token vencido — refazer a busca), `409 seat_taken`
     "pin": "4827",
     "pickup":  { "location": { "lat": -27.6115, "lng": -48.5375 }, "mode": "door", "walkMeters": 0, "time": "07:51" },
     "dropoff": { "location": { "lat": -27.5985, "lng": -48.5505 }, "time": "07:57" },
-    "driver":  { "id": "a1f0…", "displayName": "Ana R.", "avatarUrl": "https://…", "rating": 4.9 },
+    "driver":  { "id": "a1f0…", "displayName": "Ana R.", "avatarPath": "…/….jpg", "rating": 4.9 },
     "vehicle": { "make": "Fiat", "model": "Argo", "color": "Prata", "plate": "QJK1D23" },
     "myStatus": "expected",
     "channel": "trip:t-9f21…",
@@ -222,7 +235,7 @@ Erros: `410 match_expired` (token vencido — refazer a busca), `409 seat_taken`
       {
         "order": 0,
         "kind": "pickup",
-        "passenger": { "id": "p-77…", "displayName": "Marcos T.", "avatarUrl": "https://…", "rating": 4.8 },
+        "passenger": { "id": "p-77…", "displayName": "Marcos T.", "avatarPath": "…/….jpg", "rating": 4.8 },
         "time": "07:51",
         "location": { "lat": -27.6115, "lng": -48.5375 },
         "label": "Rua Exemplo, 100",

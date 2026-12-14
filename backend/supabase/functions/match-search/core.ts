@@ -19,7 +19,7 @@ export type GroupDetails = {
   seats: number;
   days: Weekday[];
   arrivalTime: string;
-  driver: { id: string; displayName: string; avatarUrl: string | null; rating: number | null; ratingCount: number; verified: boolean };
+  driver: { id: string; displayName: string; avatarPath: string | null; rating: number | null; ratingCount: number; verified: boolean };
   vehicle: { make: string; model: string; color: string; kmPerLiter: number | null };
   origin: LatLng;
   destination: LatLng;
@@ -252,7 +252,8 @@ export function buildMatches(request: PassengerRequest, groups: GroupDetails[], 
       driver: {
         id: g.driver.id,
         displayName: publicName(g.driver.displayName),
-        avatarUrl: g.driver.avatarUrl,
+        // Caminho no bucket "avatars"; o app monta a URL com o endereço do próprio Supabase.
+        avatarPath: g.driver.avatarPath,
         rating: g.driver.rating === null ? null : Number(g.driver.rating),
         ratingCount: g.driver.ratingCount,
         verified: g.driver.verified,

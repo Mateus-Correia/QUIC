@@ -483,3 +483,43 @@ describe('lib/secure-session-storage.ts (sessão persistida, com stubs nativos)'
 test('helpers: metersBetween ~ 1 grau de latitude = 111 km', () => {
   assert.ok(Math.abs(metersBetween({ lat: 0, lng: 0 }, { lat: 1, lng: 0 }) - 111_195) < 50);
 });
+
+// ---------------------------------------------------------------------------
+// Conta (0006): as regras do app batem com as do banco
+// ---------------------------------------------------------------------------
+describe('conta: nome, e-mail e termos', () => {
+  const coreName = (s: string) => {
+    // public.public_name / match-search publicName
+    const parts = s.trim().split(/\s+/).filter(Boolean);
+    return parts.length < 2 ? parts[0] ?? '' : `${parts[0]} ${parts[parts.length - 1].replace(/\.$/, '').charAt(0).toUpperCase()}.`;
+  };
+  test('nome público: primeiro nome + inicial do último sobrenome', () => {
+    assert.equal(format.publicName('Ana Ribeiro'), 'Ana R.');
+    assert.equal(format.publicName('  maria   josé da silva  '), 'maria S.');
+    assert.equal(format.publicName("Élodie D'Ávila"), 'Élodie D.');
+    for (const n of ['Ana Ribeiro', 'João Pedro', 'Zé Mané-Ção']) assert.equal(format.publicName(n), coreName(n));
+  });
+  test('nome completo: aceita os mesmos nomes que o banco', () => {
+    for (const ok of ['Ana Ribeiro', "Élodie D'Ávila-Prado", 'Zé Mané-Ção', 'João  Pedro']) assert.equal(format.fullNameError(ok), null, ok);
+  });
+  test('nome completo: recusa o que o banco recusa, com mensagem para a tela', () => {
+    for (const bad of ['', 'Ana', 'Ana 123', 'Ana <b>', 'Suporte Click', 'Equipe Oficial', `${'A'.repeat(31)} Silva`]) {
+      assert.equal(typeof format.fullNameError(bad), 'string', bad);
+    }
+    assert.match(format.fullNameError('Ana'), /sobrenome/);
+  });
+  test('e-mail: formato plausível', () => {
+    for (const ok of ['a@b.co', 'duda.martins+click@example.com.br']) assert.ok(format.isEmail(ok), ok);
+    for (const bad of ['duda@', '@example.com', 'duda@example', 'duda example@x.com', 'a@b.c']) assert.ok(!format.isEmail(bad), bad);
+  });
+  test('textos legais: termos e privacidade têm título, data e seções', async () => {
+    const { LEGAL } = await importApp('data/legal.ts');
+    for (const doc of ['terms', 'privacy']) {
+      assert.ok(LEGAL[doc].title && LEGAL[doc].updated && LEGAL[doc].sections.length >= 5, doc);
+    }
+  });
+  test('friendlyError traduz os erros novos da conta', () => {
+    assert.match(store.friendlyError({ code: 'email_exists', message: 'A user with this email address has already been registered' }), /outra conta/);
+    assert.match(store.friendlyError({ code: '23514', message: 'violates check constraint "profile_private_full_name_format"' }), /nome/);
+  });
+});

@@ -2,9 +2,11 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 
 import { DEFAULT_ROUTINE, findGroups, getGroup } from '@/data/mock';
 import type { Group, Role, Routine, Subscription } from '@/data/types';
+import * as accountApi from '@/lib/account-api';
 import * as api from '@/lib/api';
 import * as driverApi from '@/lib/driver-api';
 import type { MyRide, RideDraft } from '@/lib/driver-api';
+import { phoneDigits, publicName } from '@/lib/format';
 import { supabase, supabaseEnabled, toE164 } from '@/lib/supabase';
 
 type AppState = {
@@ -15,7 +17,18 @@ type AppState = {
   userId: string | null;
   phone: string;
   verified: boolean;
+  /** Nome público ("Ana R."), derivado do nome completo. */
   name: string;
+  /** Nome completo (só o titular vê). null = cadastro ainda sem nome. */
+  fullName: string | null;
+  /** Nome informado e termos da versão em vigor aceitos. */
+  onboarded: boolean;
+  avatarPath: string | null;
+  /** URL da foto (ou arquivo local, sem Supabase). */
+  avatarUri: string | null;
+  email: string | null;
+  pendingEmail: string | null;
+  emergency: { name: string; phone: string } | null;
   role: Role | null;
   routine: Routine;
   subscription: Subscription | null;
@@ -29,7 +42,18 @@ type AppActions = {
   /** Envia o SMS com o código. `digits` = DDD + número (11 dígitos). */
   requestCode: (digits: string) => Promise<void>;
   /** Confere o código. Devolve para onde o usuário segue. */
-  verifyCode: (code: string) => Promise<'/role' | '/home'>;
+  verifyCode: (code: string) => Promise<NextStep>;
+  /** Primeiro acesso: nome completo + aceite dos termos. Devolve para onde segue. */
+  completeOnboarding: (fullName: string) => Promise<'/role' | '/home'>;
+  saveFullName: (fullName: string) => Promise<void>;
+  /** Troca a foto (uri local escolhida na galeria) ou remove (null). */
+  setAvatar: (localUri: string | null) => Promise<void>;
+  /** Envia o código para o e-mail novo. */
+  requestEmail: (email: string) => Promise<void>;
+  /** Confere o código do e-mail pendente. */
+  confirmEmail: (code: string) => Promise<void>;
+  /** Contato de confiança (nome e celular vazios = apagar). */
+  saveEmergency: (name: string, phone: string) => Promise<void>;
   setRole: (role: Role) => Promise<void>;
   setRoutine: (routine: Routine) => Promise<void>;
   /** Busca grupos para a rotina atual (Edge Function match-search ou dados simulados). */
@@ -52,12 +76,21 @@ const initial: AppState = {
   phone: '',
   verified: false,
   name: 'Você',
+  fullName: null,
+  onboarded: false,
+  avatarPath: null,
+  avatarUri: null,
+  email: null,
+  pendingEmail: null,
+  emergency: null,
   role: null,
   routine: DEFAULT_ROUTINE,
   subscription: null,
   matches: null,
   myRide: null,
 };
+
+type NextStep = '/about-you' | '/role' | '/home';
 
 const Ctx = createContext<(AppState & AppActions) | null>(null);
 
@@ -78,7 +111,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Carrega perfil e rotina do usuário logado.
   async function hydrate(userId: string, phone: string) {
-    const profile = await api.loadProfile(userId);
+    const [profile, account] = await Promise.all([api.loadProfile(userId), accountApi.loadAccount(userId)]);
     const routine = await api.loadRoutine(profile.role);
     // Motorista: a carona publicada (falha aqui não impede de entrar no app).
     const myRide =
@@ -90,12 +123,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
       phone,
       verified: true,
       name: profile.displayName,
+      ...accountState(account),
       // Sem rotina = cadastro incompleto: volta para a escolha de papel.
       role: routine ? profile.role : null,
       routine: routine ?? DEFAULT_ROUTINE,
       myRide,
     }));
-    return routine;
+    return { routine, onboarded: !!account.fullName && account.consentOk };
+  }
+
+  /** Recarrega os dados da conta (depois de mudar e-mail, foto…). */
+  async function refreshAccount(userId: string) {
+    const account = await accountApi.loadAccount(userId);
+    setState((s) => ({ ...s, ...accountState(account) }));
   }
 
   useEffect(() => {
@@ -137,13 +177,64 @@ export function AppProvider({ children }: { children: ReactNode }) {
       verifyCode: async (code) => {
         if (!supabase) {
           setState((s) => ({ ...s, verified: true }));
-          return '/role';
+          return '/about-you';
         }
         const { data, error } = await supabase.auth.verifyOtp({ phone: toE164(state.phone), token: code, type: 'sms' });
         if (error) throw error;
         if (!data.user) throw new Error('Sessão não criada');
-        const routine = await hydrate(data.user.id, state.phone);
+        const { routine, onboarded } = await hydrate(data.user.id, state.phone);
+        if (!onboarded) return '/about-you';
         return routine ? '/home' : '/role';
+      },
+
+      completeOnboarding: async (fullName) => {
+        if (state.userId) {
+          await accountApi.saveFullName(state.userId, fullName);
+          await accountApi.acceptLegal();
+        }
+        setState((s) => ({ ...s, fullName: fullName.trim(), name: publicName(fullName), onboarded: true }));
+        return state.role ? '/home' : '/role';
+      },
+
+      saveFullName: async (fullName) => {
+        if (state.userId) await accountApi.saveFullName(state.userId, fullName);
+        setState((s) => ({ ...s, fullName: fullName.trim().replace(/\s+/g, ' '), name: publicName(fullName) }));
+      },
+
+      setAvatar: async (localUri) => {
+        if (!state.userId) {
+          setState((s) => ({ ...s, avatarUri: localUri }));
+          return;
+        }
+        const path = localUri
+          ? await accountApi.uploadAvatar(state.userId, localUri, state.avatarPath)
+          : (await accountApi.removeAvatar(state.userId, state.avatarPath), null);
+        setState((s) => ({ ...s, avatarPath: path, avatarUri: accountApi.avatarUrl(path) }));
+      },
+
+      requestEmail: async (email) => {
+        if (state.userId) {
+          await accountApi.requestEmail(email);
+          await refreshAccount(state.userId);
+        } else {
+          setState((s) => ({ ...s, pendingEmail: email.trim().toLowerCase() }));
+        }
+      },
+
+      confirmEmail: async (code) => {
+        if (!state.pendingEmail) return;
+        if (state.userId) {
+          await accountApi.confirmEmail(state.pendingEmail, code);
+          await refreshAccount(state.userId);
+        } else {
+          setState((s) => ({ ...s, email: s.pendingEmail, pendingEmail: null }));
+        }
+      },
+
+      saveEmergency: async (name, phone) => {
+        if (state.userId) await accountApi.saveEmergency(state.userId, name, phone);
+        const digits = phoneDigits(phone);
+        setState((s) => ({ ...s, emergency: name.trim() && digits ? { name: name.trim(), phone: digits } : null }));
       },
 
       setRole: async (role) => {
@@ -223,6 +314,18 @@ export function AppProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
+function accountState(a: accountApi.Account) {
+  return {
+    fullName: a.fullName,
+    onboarded: !!a.fullName && a.consentOk,
+    avatarPath: a.avatarPath,
+    avatarUri: accountApi.avatarUrl(a.avatarPath),
+    email: a.email,
+    pendingEmail: a.pendingEmail,
+    emergency: a.emergencyName && a.emergencyPhone ? { name: a.emergencyName, phone: a.emergencyPhone } : null,
+  };
+}
+
 export function useApp() {
   const v = useContext(Ctx);
   if (!v) throw new Error('useApp fora do AppProvider');
@@ -231,9 +334,15 @@ export function useApp() {
 
 /** Mensagem amigável para erros do Supabase Auth / rede. */
 export function friendlyError(e: unknown): string {
-  const msg = e instanceof Error ? e.message : String(e);
+  // Erros do Auth são Error; os do PostgREST/Storage podem vir como objeto { code, message }.
+  const err = (e ?? {}) as { message?: string; code?: string };
+  const msg = `${err.code ?? ''} ${err.message ?? String(e)}`;
   if (/expired|invalid/i.test(msg) && /otp|token/i.test(msg)) return 'Código inválido ou vencido. Confira e tente de novo.';
   if (/rate|too many|security purposes/i.test(msg)) return 'Muitas tentativas. Espere um pouco e tente de novo.';
+  if (/email_exists|already been registered|already registered/i.test(msg)) return 'Esse e-mail já está em outra conta.';
+  if (/email.*invalid|invalid.*email/i.test(msg)) return 'E-mail inválido. Confira e tente de novo.';
+  if (/profile_private_full_name_format/i.test(msg)) return 'Esse nome não pode ser usado. Digite seu nome e sobrenome.';
+  if (/exceeded|payload too large|maximum allowed size/i.test(msg)) return 'Foto grande demais. Escolha outra.';
   if (/network|fetch/i.test(msg)) return 'Sem conexão. Verifique a internet e tente de novo.';
   return 'Algo deu errado. Tente de novo em instantes.';
 }
