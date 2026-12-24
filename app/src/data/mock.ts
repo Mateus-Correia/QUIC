@@ -3,25 +3,30 @@
  * Na Fase 1 isto é substituído pela Edge Function `find-matches`
  * (ver docs/backend/api.md), que usa o motor em backend/matching.
  */
+import { packagesFromMonth } from '@/lib/packages';
+
 import type { DayKey, Group, Routine } from './types';
 
 const WEEKDAYS: DayKey[] = ['seg', 'ter', 'qua', 'qui', 'sex'];
 
 /**
  * Mesma fórmula de backend/matching/pricing.ts (rateio, docs/seguranca/regulatorio.md):
- * cota = custo/km × km × dias ÷ (passageiros + 1), com você incluído entre os passageiros;
- * taxa Click de 15% por cima, paga pelo passageiro.
+ * cota = custo/km × km × viagens ÷ (passageiros + 1), com você incluído entre os passageiros;
+ * taxa Click por cima, paga pelo passageiro (15% no mês, mais nos pacotes curtos).
+ * Custo/km: R$ 6,50/L ÷ 13 km/L + R$ 0,17 de desgaste = R$ 0,67 (revisão dez/2026).
  */
-const COST_PER_KM = 0.775;
+const COST_PER_KM = 0.67;
 export const CLICK_FEE = 0.15;
-function monthlyPrice(kmShared: number, days: DayKey[], seatsTaken: number) {
-  const ridesPerMonth = Math.round(days.length * 4.4);
+function pricing(kmShared: number, days: DayKey[], seatsTaken: number) {
+  const ridesPerMonth = Math.round(days.length * (52 / 12));
   const passengers = seatsTaken + 1;
-  const share = (COST_PER_KM * kmShared * ridesPerMonth) / (passengers + 1);
-  return Math.round(share * (1 + CLICK_FEE));
+  const shareCents = Math.round(((COST_PER_KM * kmShared * ridesPerMonth) / (passengers + 1)) * 100);
+  const packages = packagesFromMonth(shareCents, ridesPerMonth, days.length);
+  const month = packages.find((p) => p.kind === 'month')!;
+  return { priceMonth: month.totalCents / 100, packages };
 }
 
-const RAW: Omit<Group, 'priceMonth'>[] = [
+const RAW: Omit<Group, 'priceMonth' | 'packages'>[] = [
   {
     id: 'g-trindade-sapiens',
     driver: { name: 'Marina S.', rating: 4.9, trips: 212, car: 'Onix prata', plate: 'QJT-4E21', verified: true },
@@ -100,7 +105,7 @@ const RAW: Omit<Group, 'priceMonth'>[] = [
 
 export const GROUPS: Group[] = RAW.map((g) => ({
   ...g,
-  priceMonth: monthlyPrice(g.kmShared, g.days, Math.min(g.seatsTaken, g.seatsTotal - 1)),
+  ...pricing(g.kmShared, g.days, Math.min(g.seatsTaken, g.seatsTotal - 1)),
 }));
 
 export const DEFAULT_ROUTINE: Routine = {

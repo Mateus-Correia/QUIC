@@ -7,7 +7,7 @@
 // Resposta: { ride } = linha da view `my_driver_ride` (lida com o token do usuário, via RLS).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-import { HaversineProvider } from '../../../matching/travel.ts';
+import { FLORIPA_TRAVEL, HaversineProvider } from '../../../matching/travel.ts';
 import { mapDbError, parseAction, publishParams, validateRideInput } from './core.ts';
 
 const CORS = {
@@ -62,7 +62,7 @@ Deno.serve(async (req) => {
   } else {
     const v = validateRideInput(body);
     if (!v.ok) return fail(400, 'invalid_input', v.errors[0].message, { fields: v.errors });
-    const { error } = await admin.rpc('publish_driver_ride', publishParams(userId, v.value, new HaversineProvider()));
+    const { error } = await admin.rpc('publish_driver_ride', publishParams(userId, v.value, new HaversineProvider(FLORIPA_TRAVEL)));
     if (error) {
       const e = mapDbError(error);
       // Só o código: a mensagem do banco pode trazer valores do usuário (ex.: placa).

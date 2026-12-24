@@ -1,9 +1,11 @@
 import { router } from 'expo-router';
 import { Alert, Linking, Platform, Share, View } from 'react-native';
 
+import { Bell } from '@/components/bell';
 import { RouteTimeline } from '@/components/route-timeline';
 import { Avatar, Button, Card, Pill, Row, Screen, T } from '@/components/ui';
 import type { Stop } from '@/data/types';
+import { fromIsoDate, reservationLabel, reservationStatus, shortDate } from '@/lib/packages';
 import { useApp } from '@/store/app-store';
 import { space, useTheme } from '@/theme';
 
@@ -26,15 +28,36 @@ export default function Today() {
   if (!subscription || !group) {
     return (
       <Screen tabs>
-        <T v="h1">Hoje</T>
+        <Header title="Hoje" />
         <Card>
           <T v="title">Você ainda não tem um Click</T>
-          <T muted>Encontre um grupo que já passa perto da sua casa e garanta sua vaga do mês.</T>
+          <T muted>Encontre um grupo que já passa perto da sua casa. Reserve só um dia, algumas semanas ou o mês.</T>
           <Button title="Encontrar meu Click" onPress={() => router.push('/matches')} />
         </Card>
       </Screen>
     );
   }
+
+  const status = reservationStatus(subscription);
+  if (status === 'ended') {
+    return (
+      <Screen tabs>
+        <Header title="Hoje" />
+        <Card>
+          <T v="title">Sua reserva terminou</T>
+          <T muted>
+            {reservationLabel(subscription)} com {group.driver.name}. Reserve de novo para continuar indo junto.
+          </T>
+          <Button
+            testID="today-reserve-again"
+            title="Reservar de novo"
+            onPress={() => router.push({ pathname: '/group/[id]', params: { id: group.id } })}
+          />
+        </Card>
+      </Screen>
+    );
+  }
+  const upcoming = status === 'upcoming';
 
   const share = () =>
     Share.share({
@@ -43,12 +66,10 @@ export default function Today() {
 
   return (
     <Screen tabs>
-      <View style={{ gap: 2 }}>
-        <T v="label" muted>
-          Hoje
-        </T>
-        <T v="h1">Seu Click passa às {group.pickup.time}</T>
-      </View>
+      <Header
+        label={upcoming ? `A partir de ${shortDate(fromIsoDate(subscription.periodStart))}` : 'Hoje'}
+        title={`Seu Click passa às ${group.pickup.time}`}
+      />
 
       <Card style={{ backgroundColor: c.primary, borderColor: c.primary }}>
         <Row style={{ justifyContent: 'space-between' }}>
@@ -91,9 +112,12 @@ export default function Today() {
 
       <Card>
         <T v="label" muted>
-          Trajeto de hoje
+          {upcoming ? 'Trajeto' : 'Trajeto de hoje'}
         </T>
         <RouteTimeline stops={group.stops} />
+        <T v="caption" muted testID="today-reservation">
+          Sua reserva: {reservationLabel(subscription)}
+        </T>
       </Card>
 
       <Row gap={space.sm}>
@@ -116,7 +140,7 @@ function DriverToday() {
   if (!myRide) {
     return (
       <Screen tabs>
-        <T v="h1">Hoje</T>
+        <Header title="Hoje" />
         <Card>
           <T v="title">Você ainda não publicou sua carona</T>
           <T muted>Publique seu trajeto de todo dia e quem estiver no caminho pede para entrar.</T>
@@ -139,10 +163,7 @@ function DriverToday() {
   return (
     <Screen tabs>
       <View style={{ gap: 2 }}>
-        <T v="label" muted>
-          Hoje · motorista
-        </T>
-        <T v="h1">{paused ? 'Carona pausada' : `Saída às ${departure}`}</T>
+        <Header label="Hoje · motorista" title={paused ? 'Carona pausada' : `Saída às ${departure}`} />
         <T muted>
           {myRide.origin.label} → {myRide.destination.label}
         </T>
@@ -186,5 +207,22 @@ function DriverToday() {
         Confirme o código de cada passageiro no embarque.
       </T>
     </Screen>
+  );
+}
+
+/** Título da tela com o sino de notificações à direita. */
+function Header({ label, title }: { label?: string; title: string }) {
+  return (
+    <Row style={{ justifyContent: 'space-between', alignItems: 'flex-start' }} gap={space.md}>
+      <View style={{ flex: 1, gap: 2 }}>
+        {label && (
+          <T v="label" muted>
+            {label}
+          </T>
+        )}
+        <T v="h1">{title}</T>
+      </View>
+      <Bell />
+    </Row>
   );
 }

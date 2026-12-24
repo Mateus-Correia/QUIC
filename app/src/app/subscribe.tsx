@@ -3,31 +3,35 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Button, Card, Divider, Row, Screen, T } from '@/components/ui';
-import { brl, brlCents } from '@/lib/format';
+import { brlCents } from '@/lib/format';
+import { isPackageKind, packageLabel, packagePeriod, periodLabel } from '@/lib/packages';
 import { useApp } from '@/store/app-store';
 import { space, useTheme } from '@/theme';
 
 type Method = 'pix' | 'card';
 
 export default function Subscribe() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, pkg } = useLocalSearchParams<{ id: string; pkg?: string }>();
   const { subscribe, groupById } = useApp();
   const group = groupById(id);
   const { c } = useTheme();
   const [method, setMethod] = useState<Method>('pix');
   const [loading, setLoading] = useState(false);
 
-  if (!group) return null;
+  const kind = isPackageKind(pkg) ? pkg : 'month';
+  const option = group?.packages.find((p) => p.kind === kind);
+  if (!group || !option) return null;
 
-  // Taxa Click = 15% sobre o rateio, cobrada à parte do passageiro (docs/seguranca/regulatorio.md).
-  const driverPart = Math.round((group.priceMonth / 1.15) * 100) / 100;
-  const fee = Math.round((group.priceMonth - driverPart) * 100) / 100;
+  // Cota do rateio + taxa Click por cima, paga pelo passageiro (docs/seguranca/regulatorio.md).
+  const period = periodLabel(packagePeriod(group.days, option.rides));
+  const day = kind === 'day';
+  const feePct = Math.round(option.feeRate * 100);
 
   const confirm = () => {
     setLoading(true);
     // Fase 0: simulado. Fase 2: cobrança Pix/cartão com split via gateway (docs/backend/api.md).
     setTimeout(() => {
-      subscribe(group.id);
+      subscribe(group.id, kind);
       setLoading(false);
       router.dismissAll();
       router.replace('/today');
@@ -38,27 +42,30 @@ export default function Subscribe() {
     <Screen
       edges={['bottom']}
       contentStyle={{ paddingTop: space.xl }}
-      footer={<Button testID="subscribe-confirm" title={`Pagar ${brl(group.priceMonth)}`} loading={loading} onPress={confirm} />}>
-      <T v="h2">Assinar 30 dias</T>
+      footer={
+        <Button testID="subscribe-confirm" title={`Pagar ${brlCents(option.totalCents / 100)}`} loading={loading} onPress={confirm} />
+      }>
+      <T v="h2">{day ? 'Reservar um dia' : `Reservar ${packageLabel(kind).toLowerCase()}`}</T>
       <T muted>
-        Com {group.driver.name}, passando às {group.pickup.time}. Renova automaticamente; cancele quando quiser.
+        Com {group.driver.name}, passando às {group.pickup.time}.{' '}
+        {day ? `Só ${period}. Avulsa: não renova.` : `De ${period} (${option.rides} viagens). Renova ao fim do período; cancele quando quiser.`}
       </T>
 
       <Card>
         <Row style={{ justifyContent: 'space-between' }}>
           <T muted>Sua cota do rateio</T>
-          <T>{brlCents(driverPart)}</T>
+          <T>{brlCents(option.shareCents / 100)}</T>
         </Row>
         <Row style={{ justifyContent: 'space-between' }}>
-          <T muted>Taxa Click (15% sobre a cota)</T>
-          <T>{brlCents(fee)}</T>
+          <T muted>Taxa Click ({feePct}% sobre a cota)</T>
+          <T>{brlCents(option.platformFeeCents / 100)}</T>
         </Row>
         <Divider />
         <Row style={{ justifyContent: 'space-between' }}>
           <T v="bodyLg" style={{ fontWeight: '700' }}>
-            Total do mês
+            Total
           </T>
-          <T v="title">{brlCents(group.priceMonth)}</T>
+          <T v="title">{brlCents(option.totalCents / 100)}</T>
         </Row>
       </Card>
 
@@ -69,7 +76,7 @@ export default function Subscribe() {
         {(
           [
             { k: 'pix', t: 'Pix', d: 'Aprovação na hora' },
-            { k: 'card', t: 'Cartão de crédito', d: 'Cobrança recorrente todo mês' },
+            { k: 'card', t: 'Cartão de crédito', d: day ? 'Cobrança única' : 'Cobrado de novo a cada renovação' },
           ] as const
         ).map((m) => {
           const on = method === m.k;

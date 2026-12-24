@@ -64,7 +64,7 @@ export default function RoutineScreen() {
         <T muted>
           {isDriver
             ? 'O Click encaixa passageiros no seu caminho com no máximo 8 minutos de desvio.'
-            : 'Usamos só a região aproximada para buscar. Seu endereço exato fica com o motorista depois que você assina.'}
+            : 'Usamos só a região aproximada para buscar. Seu endereço exato fica com o motorista depois que você reserva.'}
         </T>
 
         <Field

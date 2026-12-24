@@ -50,6 +50,13 @@
           "cameraPermission": false,
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#C98A12",
+          "defaultChannel": "click"
+        }
       ]
     ],
     "experiments": {

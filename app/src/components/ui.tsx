@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { Image } from 'expo-image';
-import type { ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -16,7 +16,10 @@ import {
   type TextStyle,
   type ViewStyle,
 } from 'react-native';
+import Animated, { ReduceMotion, useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { SafeAreaView, type Edge } from 'react-native-safe-area-context';
+
+import { Enter, motion } from './motion';
 
 import { cardShadow, fonts, fontSize, radius, space, useTheme } from '@/theme';
 
@@ -92,20 +95,33 @@ export function Screen({
 }) {
   const { c } = useTheme();
   const webTabs = tabs && Platform.OS === 'web' ? { paddingTop: 80 } : null;
+  // Cada bloco da tela entra em sequência (o key do React mantém quem já entrou;
+  // um erro que aparece depois entra sozinho).
+  const staggered = Children.toArray(children).map((child, i) => (
+    <Enter key={(child as { key?: string }).key ?? i} index={i} style={styles.stagger}>
+      {child}
+    </Enter>
+  ));
   const body = scroll ? (
     <ScrollView
       contentContainerStyle={[styles.screenContent, webTabs, contentStyle]}
       keyboardShouldPersistTaps="handled"
       contentInsetAdjustmentBehavior="automatic">
-      {children}
+      {staggered}
     </ScrollView>
   ) : (
-    <View style={[styles.screenContent, { flex: 1 }, webTabs, contentStyle]}>{children}</View>
+    <Enter distance={0} style={[styles.screenContent, { flex: 1 }, webTabs, contentStyle]}>
+      {children}
+    </Enter>
   );
   return (
     <SafeAreaView edges={edges} style={{ flex: 1, backgroundColor: c.bg }}>
       {body}
-      {footer ? <View style={[styles.footer, { borderTopColor: c.border, backgroundColor: c.bg }]}>{footer}</View> : null}
+      {footer ? (
+        <Enter delay={motion.stagger * 3} distance={18} style={[styles.footer, { borderTopColor: c.border, backgroundColor: c.bg }]}>
+          {footer}
+        </Enter>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -134,29 +150,40 @@ export function Button({
   const pressedBg = { primary: c.primaryPressed, secondary: c.border, ghost: c.surfaceAlt, danger: c.danger }[kind];
   const fg = { primary: c.onPrimary, secondary: c.text, ghost: c.primaryInk, danger: '#FFFFFF' }[kind];
   const off = disabled || loading;
+  // Toque: o botão afunda um pouco e volta com mola.
+  const scale = useSharedValue(1);
+  const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+  const spring = (to: number) => {
+    scale.set(withSpring(to, { damping: 18, stiffness: 420, mass: 0.6, reduceMotion: ReduceMotion.System }));
+  };
   return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="button"
-      accessibilityState={{ disabled: !!off }}
-      disabled={off}
-      onPress={() => {
-        if (Platform.OS !== 'web') Haptics.selectionAsync();
-        onPress?.();
-      }}
-      style={({ pressed }) => [
-        styles.button,
-        { backgroundColor: pressed ? pressedBg : bg, opacity: off ? 0.45 : 1 },
-      ]}>
-      {loading ? (
-        <ActivityIndicator color={fg} />
-      ) : (
-        <View style={styles.row}>
-          {icon}
-          <Text style={[variantStyle.bodyLg, { fontFamily: fonts.bold, color: fg }]}>{title}</Text>
-        </View>
-      )}
-    </Pressable>
+    <Animated.View style={pressStyle}>
+      <Pressable
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        accessibilityState={{ disabled: !!off, busy: !!loading }}
+        disabled={off}
+        onPressIn={() => spring(0.97)}
+        onPressOut={() => spring(1)}
+        onPress={() => {
+          if (Platform.OS !== 'web') Haptics.selectionAsync();
+          onPress?.();
+        }}
+        style={({ pressed }) => [
+          styles.button,
+          { backgroundColor: pressed ? pressedBg : bg, opacity: off ? 0.45 : 1 },
+        ]}>
+        {loading ? (
+          <ActivityIndicator color={fg} />
+        ) : (
+          <View style={styles.row}>
+            {icon}
+            <Text style={[variantStyle.bodyLg, { fontFamily: fonts.bold, color: fg }]}>{title}</Text>
+          </View>
+        )}
+      </Pressable>
+    </Animated.View>
   );
 }
 
@@ -325,6 +352,7 @@ export function Stat({ value, label }: { value: string; label: string }) {
 
 const styles = StyleSheet.create({
   screenContent: { padding: space.lg, gap: space.md, paddingBottom: space.xxl },
+  stagger: { gap: space.md },
   footer: { paddingHorizontal: space.lg, paddingTop: space.md, paddingBottom: space.md, borderTopWidth: StyleSheet.hairlineWidth, gap: space.sm },
   button: { minHeight: 54, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.lg },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

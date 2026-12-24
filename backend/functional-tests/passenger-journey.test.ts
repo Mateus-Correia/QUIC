@@ -130,8 +130,8 @@ describe('Jornada do passageiro (API local)', { skip: down ?? false, timeout: 24
     assert.equal(found.price.passengers, 2, 'Lucas já está no grupo: você é o segundo passageiro');
     assert.equal(found.driverArrival, '07:58');
     assert.deepEqual(found.commonDays, ROUTINE.days);
-    // Onix 12,5 km/l: 6,30/12,5 + 0,25 = R$ 0,754/km (abaixo do teto)
-    assert.equal(found.price.costPerKm, 0.754);
+    // Onix 12,5 km/l: 6,50/12,5 + 0,17 = R$ 0,69/km (abaixo do teto)
+    assert.equal(found.price.costPerKm, 0.69);
     assert.equal(found.price.costPerKmCapped, false);
     assert.ok(found.detourMinutes <= 8, 'desvio padrão do seed: 8 min');
   });

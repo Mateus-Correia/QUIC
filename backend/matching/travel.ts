@@ -17,18 +17,37 @@ export type HaversineOptions = {
   sinuosity?: number;
   /** Velocidade média urbana em km/h, já considerando semáforos e trânsito de pico. Padrão 30. */
   speedKmh?: number;
+  /**
+   * Minutos fixos por trecho com deslocamento (parar e embarcar alguém). Padrão 0.
+   * Sem isso, trechos curtos saem rápidos demais e longos, lentos demais. Cuidado:
+   * cada passageiro encaixado cria trechos novos, então isso entra no desvio.
+   */
+  stopMinutes?: number;
 };
+
+/**
+ * Calibração para Florianópolis (dez/2026). Trindade (UFSC) → Sapiens Parque: Google Maps
+ * 24,7–25,1 km e 20–35 min no pico das 8h (contrafluxo pela SC-401); a linha reta dá
+ * ~17,8 km, então a sinuosidade real é ~1,4 (a malha contorna morros e baías). Com
+ * 45 km/h: ~24,9 km e ~33 min, no limite de cima do Google (folga para o pico).
+ * Sem minutos fixos por parada: eles entrariam no desvio do motorista e tirariam do
+ * grupo até quem está em cima da rota (limite mínimo de desvio do app é 3 min).
+ */
+export const FLORIPA_TRAVEL: Required<HaversineOptions> = { sinuosity: 1.4, speedKmh: 45, stopMinutes: 0 };
 
 /** Estimativa offline: distância haversine × sinuosidade ÷ velocidade média. */
 export class HaversineProvider implements TravelTimeProvider {
   readonly sinuosity: number;
   readonly speedKmh: number;
+  readonly stopMinutes: number;
 
   constructor(options: HaversineOptions = {}) {
     this.sinuosity = options.sinuosity ?? 1.3;
     this.speedKmh = options.speedKmh ?? 30;
+    this.stopMinutes = options.stopMinutes ?? 0;
     if (this.sinuosity < 1) throw new RangeError('sinuosity deve ser ≥ 1');
     if (this.speedKmh <= 0) throw new RangeError('speedKmh deve ser > 0');
+    if (this.stopMinutes < 0) throw new RangeError('stopMinutes deve ser ≥ 0');
   }
 
   km(a: LatLng, b: LatLng): number {
@@ -36,7 +55,9 @@ export class HaversineProvider implements TravelTimeProvider {
   }
 
   minutes(a: LatLng, b: LatLng): number {
-    return (this.km(a, b) / this.speedKmh) * 60;
+    const km = this.km(a, b);
+    // Ponto repetido (mesmo lugar) não custa a parada.
+    return km < 0.001 ? 0 : this.stopMinutes + (km / this.speedKmh) * 60;
   }
 }
 

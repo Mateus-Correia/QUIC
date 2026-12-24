@@ -3,6 +3,7 @@
  * direto pelo PostgREST, protegidas pela RLS (docs/backend/api.md, "Convenções").
  */
 import { fromDbDays, toDbDays, type Group, type LatLng, type Role, type Routine } from '@/data/types';
+import { isPackageKind, packagesFromMonth, type PackageOption } from '@/lib/packages';
 
 import { supabase } from './supabase';
 
@@ -102,7 +103,9 @@ type ApiMatch = {
   seatsLeft: number;
   sharedKm: number;
   timeline: { time: string; kind: 'start' | 'pickup' | 'dropoff' | 'end'; me: boolean }[];
-  price: { totalCents: number; shareCents: number; platformFeeCents: number; memo: string };
+  price: { totalCents: number; shareCents: number; platformFeeCents: number; ridesPerMonth?: number; memo: string };
+  /** Pacotes (dia, 1/2/4 semanas, mês). Pode faltar em respostas antigas. */
+  packages?: PackageOption[];
   /** Caminho do motorista sem as pontas (pode faltar em respostas antigas). */
   routePreview?: LatLng[];
 };
@@ -151,6 +154,9 @@ export function toGroup(m: ApiMatch): Group {
     pickupPoint: m.pickup.location,
     dropoffPoint: m.dropoff.location,
     routePreview: m.routePreview ?? [],
+    packages:
+      m.packages?.filter((p) => isPackageKind(p.kind)) ??
+      packagesFromMonth(m.price.shareCents, m.price.ridesPerMonth ?? Math.round(m.commonDays.length * (52 / 12)), m.commonDays.length),
   };
 }
 

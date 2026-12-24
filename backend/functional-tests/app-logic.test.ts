@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { FLORIPA_BOUNDS, LIMITS, PLATE_RE as SERVER_PLATE_RE, normalizePlate as serverNormalize } from '../supabase/functions/ride-publish/core.ts';
-import { monthlyPrice } from '../matching/pricing.ts';
+import { monthlyPrice, packagesFromMonthly } from '../matching/pricing.ts';
 import { importApp, metersBetween } from './helpers.ts';
 
 const format = await importApp('lib/format.ts');
@@ -19,6 +19,7 @@ const driverMap = await importApp('components/driver/ride-map.ts');
 const searchState = await importApp('components/passenger/search-state.ts');
 const store = await importApp('store/app-store.tsx');
 const mock = await importApp('data/mock.ts');
+const packages = await importApp('lib/packages.ts');
 
 describe('format.ts', () => {
   test('brl arredonda para reais inteiros', () => {
@@ -399,19 +400,38 @@ describe('store/app-store.tsx — friendlyError', () => {
 });
 
 describe('data/mock.ts (modo demonstração, sem servidor)', () => {
-  test('preço simulado bate com a fórmula do servidor (custo R$ 0,775, +15%)', () => {
+  test('preço simulado bate com a fórmula do servidor (custo R$ 0,67, +15% no mês)', () => {
     for (const g of mock.GROUPS) {
       const passengers = Math.min(g.seatsTaken, g.seatsTotal - 1) + 1;
-      const server = monthlyPrice({ sharedKm: g.kmShared, rides: g.days.length, passengers });
-      // o mock arredonda em reais e usa 4,4 semanas/mês; o servidor, 52/12
-      const serverRides = Math.round(g.days.length * (52 / 12));
-      const mockRides = Math.round(g.days.length * 4.4);
-      if (serverRides === mockRides) {
-        const exact = monthlyPrice({ sharedKm: g.kmShared, rides: serverRides, passengers }).total;
-        assert.ok(Math.abs(g.priceMonth - exact) <= 0.5, `${g.id}: ${g.priceMonth} × ${exact}`);
-      }
+      const server = monthlyPrice({ sharedKm: g.kmShared, rides: { days: g.days.length }, passengers });
+      assert.ok(Math.abs(g.priceMonth - server.total) <= 0.01, `${g.id}: ${g.priceMonth} × ${server.total}`);
       assert.ok(server.costPerKm <= 0.9);
     }
+  });
+  test('pacotes do modo demonstração batem com os do servidor', () => {
+    for (const g of mock.GROUPS) {
+      const passengers = Math.min(g.seatsTaken, g.seatsTotal - 1) + 1;
+      const month = monthlyPrice({ sharedKm: g.kmShared, rides: { days: g.days.length }, passengers });
+      const server = packagesFromMonthly(month, g.days.length);
+      assert.deepEqual(
+        g.packages.map((p: any) => [p.kind, p.rides]),
+        server.map((p) => [p.kind, p.ridesPerMonth]),
+      );
+      for (const [i, p] of g.packages.entries()) {
+        assert.ok(Math.abs(p.totalCents / 100 - server[i].total) <= 0.02, `${g.id}/${p.kind}: ${p.totalCents} × ${server[i].total}`);
+      }
+    }
+  });
+  test('período do pacote: começa no próximo dia de carona e conta as viagens', () => {
+    // segunda, 14/12/2026
+    const mon = new Date(2026, 11, 14, 9, 0);
+    const day = packages.packagePeriod(['seg', 'qua', 'sex'], 1, mon);
+    assert.equal(day.start.getDate(), 16); // amanhã (ter) não tem carona: quarta
+    assert.equal(day.end.getDate(), 16);
+    const week = packages.packagePeriod(['seg', 'ter', 'qua', 'qui', 'sex'], 5, new Date(2026, 11, 18, 9, 0)); // sexta
+    assert.equal(packages.periodLabel(week), 'seg, 21/12 a sex, 25/12');
+    assert.equal(packages.ridesIn('month', 5), 22);
+    assert.equal(packages.ridesIn('two_weeks', 3), 6);
   });
   test('findGroups: só dias em comum, lotados por último, depois menor desvio', () => {
     const r = mock.findGroups({ ...mock.DEFAULT_ROUTINE, days: ['seg', 'ter', 'qua', 'qui', 'sex'] });
@@ -521,5 +541,42 @@ describe('conta: nome, e-mail e termos', () => {
   test('friendlyError traduz os erros novos da conta', () => {
     assert.match(store.friendlyError({ code: 'email_exists', message: 'A user with this email address has already been registered' }), /outra conta/);
     assert.match(store.friendlyError({ code: '23514', message: 'violates check constraint "profile_private_full_name_format"' }), /nome/);
+  });
+});
+
+describe('lib/notifications.ts (lembrete de embarque, no aparelho)', () => {
+  test('agenda um lembrete por viagem do pacote, 10 min antes, só no futuro, e troca os antigos', async () => {
+    const notifications = await importApp('lib/notifications.ts');
+    const stub = await import('./stubs/expo-notifications.ts');
+    const base = new Date();
+    const day = (n: number) => new Date(base.getFullYear(), base.getMonth(), base.getDate() + n);
+    const n1 = await notifications.schedulePickupReminders({ dates: [day(1), day(2)], pickupTime: '07:32', driverName: 'Marina S.' });
+    assert.equal(n1, 2);
+    // ontem já passou: não agenda
+    const n2 = await notifications.schedulePickupReminders({ dates: [day(-1), day(1), day(3), day(5)], pickupTime: '07:05', driverName: 'Marina S.' });
+    assert.equal(n2, 3);
+    const all = await stub.getAllScheduledNotificationsAsync();
+    assert.equal(all.length, 3, 'os lembretes antigos deveriam ter sido trocados');
+    for (const n of all) {
+      assert.equal(n.trigger.type, 'date', 'lembrete com data: acaba junto com a reserva');
+      assert.equal(n.trigger.date.getHours(), 6);
+      assert.equal(n.trigger.date.getMinutes(), 55);
+    }
+    await notifications.cancelPickupReminders();
+    assert.equal((await stub.getAllScheduledNotificationsAsync()).length, 0);
+  });
+  test('situação da reserva: antes, durante e depois; pacote que renova não termina', () => {
+    const sub = { periodStart: '2026-12-15', periodEnd: '2026-12-28', autoRenew: false };
+    assert.equal(packages.reservationStatus(sub, new Date(2026, 11, 14, 22)), 'upcoming');
+    assert.equal(packages.reservationStatus(sub, new Date(2026, 11, 15, 6)), 'active');
+    assert.equal(packages.reservationStatus(sub, new Date(2026, 11, 28, 23)), 'active');
+    assert.equal(packages.reservationStatus(sub, new Date(2026, 11, 29, 0, 1)), 'ended');
+    assert.equal(packages.reservationStatus({ ...sub, autoRenew: true }, new Date(2027, 0, 10)), 'active');
+    assert.equal(packages.packageRideDates(['seg', 'qua'], 3, new Date(2026, 11, 14)).map((d: Date) => d.getDate()).join(','), '16,21,23');
+  });
+  test('cada tipo de notificação abre a tela certa', async () => {
+    const notifications = await importApp('lib/notifications.ts');
+    assert.equal(notifications.notificationTarget({ kind: 'group_closed' }), '/matches');
+    assert.equal(notifications.notificationTarget({ kind: 'member_joined' }), '/today');
   });
 });

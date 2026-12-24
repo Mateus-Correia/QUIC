@@ -5,10 +5,11 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, View } fr
 
 import { Avatar, Button, Card, Divider, Field, Pill, Row, Screen, T } from '@/components/ui';
 import { formatPhone, fullNameError, isEmail, phoneDigits, publicName } from '@/lib/format';
+import type { Role } from '@/data/types';
 import { friendlyError, useApp } from '@/store/app-store';
 import { space, useTheme } from '@/theme';
 
-/** Sua conta: foto, nome, celular, e-mail (com código) e contato de confiança. */
+/** Sua conta: foto, nome, papel, celular, e-mail (com código) e contato de confiança. */
 export default function Account() {
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -16,6 +17,7 @@ export default function Account() {
         <T v="h1">Sua conta</T>
         <PhotoSection />
         <NameSection />
+        <RoleSection />
         <PhoneSection />
         <EmailSection />
         <EmergencySection />
@@ -165,7 +167,7 @@ function NameSection() {
   };
 
   return (
-    <Section title="Nome" hint={`Só você vê o nome completo. Os outros veem ${invalid ? 'o primeiro nome e a inicial' : publicName(value)}.`}>
+    <Section title="Nome" hint={`Só você vê o nome completo. ${invalid ? 'Os outros veem o primeiro nome e a inicial.' : `Os outros veem “${publicName(value)}”`}`}>
       <Field
         testID="account-name"
         label="Nome e sobrenome"
@@ -186,6 +188,98 @@ function NameSection() {
 }
 
 /* ---------- Celular ---------- */
+
+const ROLES: { role: Role; label: string; desc: string }[] = [
+  { role: 'passenger', label: 'Pego carona', desc: 'Busco caronas e reservo vagas.' },
+  { role: 'driver', label: 'Dou carona', desc: 'Publico meu trajeto e divido os custos.' },
+  { role: 'both', label: 'Os dois', desc: 'Alterno entre passageiro e motorista na tela Início.' },
+];
+
+function RoleSection() {
+  const { role, setRole, myRide } = useApp();
+  const { c } = useTheme();
+  const [busy, setBusy] = useState<Role | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [ok, setOk] = useState<string | null>(null);
+
+  const choose = async (next: Role) => {
+    if (next === role || busy) return;
+    setError(null);
+    setOk(null);
+    // Quem deixa de dirigir com uma carona no ar deixaria passageiros sem aviso.
+    if (next === 'passenger' && myRide && myRide.status !== 'paused') {
+      setError('Pause sua carona na tela Início antes de deixar de dirigir.');
+      return;
+    }
+    setBusy(next);
+    try {
+      await setRole(next);
+      setOk('Pronto. A tela Início já mostra o novo modo.');
+    } catch (e) {
+      setError(friendlyError(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <Section title="Como você usa o Click">
+      <View style={{ gap: space.sm }} accessibilityRole="radiogroup">
+        {ROLES.map((o) => {
+          const on = role === o.role;
+          return (
+            <Pressable
+              key={o.role}
+              testID={`account-role-${o.role}`}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on, busy: busy === o.role }}
+              accessibilityLabel={`${o.label}. ${o.desc}`}
+              onPress={() => choose(o.role)}
+              style={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: space.md,
+                minHeight: 52,
+                paddingHorizontal: space.md,
+                paddingVertical: space.sm,
+                borderRadius: 12,
+                borderWidth: on ? 2 : 1,
+                borderColor: on ? c.primary : c.border,
+                backgroundColor: on ? c.primarySoft : 'transparent',
+                opacity: pressed ? 0.7 : 1,
+              })}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <T v="body" style={{ fontWeight: '700' }}>
+                  {o.label}
+                </T>
+                <T v="caption" muted>
+                  {o.desc}
+                </T>
+              </View>
+              {busy === o.role ? (
+                <ActivityIndicator color={c.primary} />
+              ) : (
+                <View
+                  style={{
+                    width: 22,
+                    height: 22,
+                    borderRadius: 11,
+                    borderWidth: 2,
+                    borderColor: on ? c.primary : c.border,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}>
+                  {on && <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: c.primary }} />}
+                </View>
+              )}
+            </Pressable>
+          );
+        })}
+      </View>
+      <Feedback error={error} ok={ok} testID="account-role" />
+    </Section>
+  );
+}
 
 function PhoneSection() {
   const { phone } = useApp();

@@ -3,10 +3,10 @@
 //   node --experimental-strip-types --test backend/supabase/functions/match-search/
 import { haversineMeters, nearestPointOnSegment } from '../../../matching/geo.ts';
 import { explainMatches } from '../../../matching/match.ts';
-import { estimatedCostPerKm, priceMemo } from '../../../matching/pricing.ts';
+import { estimatedCostPerKm, packagesFromMonthly, priceMemo } from '../../../matching/pricing.ts';
 import { scheduleBackward } from '../../../matching/insertion.ts';
 import { formatClock, parseClock } from '../../../matching/time.ts';
-import { HaversineProvider } from '../../../matching/travel.ts';
+import { FLORIPA_TRAVEL, HaversineProvider } from '../../../matching/travel.ts';
 import type { Driver, LatLng, Match, PassengerRequest, RejectionReason, Stop, Weekday } from '../../../matching/types.ts';
 
 const DWELL_MINUTES = 1; // igual ao DEFAULT_MATCH_OPTIONS.dwellMinutes
@@ -241,7 +241,7 @@ export function buildMatches(request: PassengerRequest, groups: GroupDetails[], 
   const drivers = groups.map(toDriver);
   const driverById = new Map(drivers.map((d) => [d.id, d]));
 
-  const provider = new HaversineProvider();
+  const provider = new HaversineProvider(FLORIPA_TRAVEL);
   const { matches, rejected } = explainMatches(request, drivers, provider);
 
   const out = matches.slice(0, limit).map((m) => {
@@ -287,6 +287,16 @@ export function buildMatches(request: PassengerRequest, groups: GroupDetails[], 
         occupants: p.occupants,
         memo: priceMemo(p),
       },
+      // Pacotes que o passageiro pode escolher: mesma cota por viagem, taxa menor quanto mais longo.
+      packages: packagesFromMonthly(p, m.commonDays.length).map((k) => ({
+        kind: k.kind,
+        rides: k.ridesPerMonth,
+        shareCents: cents(k.costShare),
+        platformFeeCents: cents(k.platformFee),
+        totalCents: cents(k.total),
+        perRideCents: cents(k.total / k.ridesPerMonth),
+        feeRate: k.feeRate,
+      })),
     };
   });
 

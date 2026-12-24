@@ -27,15 +27,15 @@ import {
 } from './helpers.ts';
 
 describe('Regra de preço no motor (sem rede)', () => {
-  test('exemplo de referência: 10 km, 3 passageiros + motorista, seg–sex → R$ 42,63 + R$ 6,39 = R$ 49,02', () => {
+  test('exemplo de referência: 10 km, 3 passageiros + motorista, seg–sex → R$ 36,85 + R$ 5,53 = R$ 42,38', () => {
     const p = monthlyPrice({ sharedKm: 10, rides: { days: ['mon', 'tue', 'wed', 'thu', 'fri'] }, passengers: 3 });
-    assert.equal(p.costPerKm, 0.775);
+    assert.equal(p.costPerKm, 0.67); // 6,50/13 + 0,17 (ANP e Inmetro, dez/2026)
     assert.equal(p.ridesPerMonth, 22);
     assert.equal(p.occupants, 4);
-    assert.equal(p.costShare, 42.63);
-    assert.equal(p.platformFee, 6.39);
-    assert.equal(p.total, 49.02);
-    assert.equal(p.sharePerRide, 1.94);
+    assert.equal(p.costShare, 36.85);
+    assert.equal(p.platformFee, 5.53);
+    assert.equal(p.total, 42.38);
+    assert.equal(p.sharePerRide, 1.68);
   });
 
   test('dias com viagem: seg–sex → 22, seg/qua/sex → 13, repetidos contam uma vez', () => {
@@ -45,7 +45,7 @@ describe('Regra de preço no motor (sem rede)', () => {
   });
 
   test('teto público: carro gastão rateia a R$ 0,90/km e marca costPerKmCapped', () => {
-    const p = monthlyPrice({ sharedKm: 10, rides: 22, passengers: 1, vehicleCostPerKm: 6.3 / 5 + 0.25 });
+    const p = monthlyPrice({ sharedKm: 10, rides: 22, passengers: 1, vehicleCostPerKm: 6.5 / 5 + 0.17 });
     assert.equal(p.costPerKm, 0.9);
     assert.equal(p.costPerKmCapped, true);
     assert.equal(p.costShare, 99); // 0,90 × 10 × 22 ÷ 2
@@ -54,7 +54,7 @@ describe('Regra de preço no motor (sem rede)', () => {
   test('o motorista nunca lucra: soma das cotas < custo do trecho', () => {
     for (let n = 1; n <= 4; n++) {
       const p = monthlyPrice({ sharedKm: 12.3, rides: 22, passengers: n });
-      assert.ok(p.costShare * n < 0.775 * 12.3 * 22, `${n} passageiros`);
+      assert.ok(p.costShare * n < 0.67 * 12.3 * 22, `${n} passageiros`);
     }
   });
 });
@@ -101,9 +101,9 @@ describe('Preço e vagas na resposta da API', { skip: down ?? false, timeout: 30
   }
 
   for (const [kml, cpk, capped] of [
-    [null, 0.775, false],
-    [12, 0.775, false],
-    [50, 0.376, false],
+    [null, 0.67, false], // padrão: 13 km/l
+    [12, 0.7117, false], // 6,50/12 + 0,17
+    [50, 0.3, false], // 6,50/50 + 0,17
     [5, 0.9, true],
     [3, 0.9, true],
   ] as const) {

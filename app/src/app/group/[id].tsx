@@ -1,11 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
 
 import { RouteTimeline } from '@/components/route-timeline';
 import { Avatar, Button, Card, Divider, Pill, Row, Screen, T } from '@/components/ui';
 import { compareMonthly } from '@/data/mock';
 import { daysShort } from '@/data/types';
-import { brl, walk } from '@/lib/format';
+import { brl, brlCents, walk } from '@/lib/format';
+import { packageLabel, packagePeriod, periodLabel, type PackageKind } from '@/lib/packages';
 import { useApp } from '@/store/app-store';
 import { space, useTheme } from '@/theme';
 
@@ -14,6 +16,7 @@ export default function GroupDetail() {
   const { subscription, groupById } = useApp();
   const group = groupById(id);
   const { c } = useTheme();
+  const [pkg, setPkg] = useState<PackageKind>('month');
 
   if (!group) {
     return (
@@ -28,6 +31,7 @@ export default function GroupDetail() {
   const mine = subscription?.groupId === group.id;
   const cmp = compareMonthly(group);
   const savingVsUber = cmp.uber - cmp.click;
+  const chosen = group.packages.find((p) => p.kind === pkg) ?? group.packages[group.packages.length - 1];
 
   return (
     <Screen
@@ -38,8 +42,8 @@ export default function GroupDetail() {
         ) : (
           <Button
             testID="group-subscribe"
-            title={free > 0 ? `Assinar por ${brl(group.priceMonth)}/mês` : 'Entrar na fila de espera'}
-            onPress={() => router.push({ pathname: '/subscribe', params: { id: group.id } })}
+            title={free > 0 && chosen ? `Reservar ${packageLabel(chosen.kind).toLowerCase()} · ${brlCents(chosen.totalCents / 100)}` : 'Entrar na fila de espera'}
+            onPress={() => router.push({ pathname: '/subscribe', params: { id: group.id, pkg: chosen?.kind ?? 'month' } })}
             disabled={free <= 0 && !!subscription}
           />
         )
@@ -93,7 +97,7 @@ export default function GroupDetail() {
           ))}
           {group.members.length === 0 && group.seatsTaken > 0 && (
             <T muted>
-              {group.seatsTaken} {group.seatsTaken === 1 ? 'passageiro' : 'passageiros'} (os nomes aparecem depois que você assina)
+              {group.seatsTaken} {group.seatsTaken === 1 ? 'passageiro' : 'passageiros'} (os nomes aparecem depois que você reserva)
             </T>
           )}
           {free > 0 && (
@@ -103,6 +107,60 @@ export default function GroupDetail() {
           )}
         </Row>
       </Card>
+
+      {!mine && free > 0 && group.packages.length > 0 && (
+        <Card>
+          <T v="label" muted>
+            Por quanto tempo?
+          </T>
+          <View style={{ gap: space.xs }} accessibilityRole="radiogroup">
+            {group.packages.map((p) => {
+              const on = p.kind === chosen?.kind;
+              return (
+                <Pressable
+                  key={p.kind}
+                  testID={`package-${p.kind}`}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: on }}
+                  accessibilityLabel={`${packageLabel(p.kind)}, ${brlCents(p.totalCents / 100)}`}
+                  onPress={() => setPkg(p.kind)}
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: space.md,
+                    paddingVertical: space.sm,
+                    paddingHorizontal: space.md,
+                    borderRadius: 12,
+                    borderWidth: on ? 2 : 1,
+                    borderColor: on ? c.primary : c.border,
+                    backgroundColor: on ? c.primarySoft : 'transparent',
+                    opacity: pressed ? 0.8 : 1,
+                  })}>
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <T v="bodyLg" style={{ fontWeight: '700' }}>
+                      {packageLabel(p.kind)}
+                    </T>
+                    <T v="caption" muted>
+                      {p.rides === 1 ? '1 viagem' : `${p.rides} viagens`} · {periodLabel(packagePeriod(group.days, p.rides))}
+                    </T>
+                  </View>
+                  <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                    <T v="bodyLg" style={{ fontWeight: '700' }} color={on ? c.primaryInk : undefined}>
+                      {brlCents(p.totalCents / 100)}
+                    </T>
+                    <T v="caption" muted>
+                      {brlCents(p.perRideCents / 100)} por viagem
+                    </T>
+                  </View>
+                </Pressable>
+              );
+            })}
+          </View>
+          <T v="caption" muted>
+            O motorista recebe o mesmo por viagem em qualquer pacote. Nos pacotes longos a taxa do Click é menor.
+          </T>
+        </Card>
+      )}
 
       <Card style={{ backgroundColor: c.primarySoft, borderColor: c.primarySoft }}>
         <T v="label" color={c.primaryInk}>

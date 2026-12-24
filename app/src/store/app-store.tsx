@@ -7,6 +7,9 @@ import * as api from '@/lib/api';
 import * as driverApi from '@/lib/driver-api';
 import type { MyRide, RideDraft } from '@/lib/driver-api';
 import { phoneDigits, publicName } from '@/lib/format';
+import * as notify from '@/lib/notifications';
+import type { AppNotification, NotificationKind } from '@/lib/notifications';
+import { packageLabel, packagePeriod, packageRideDates, periodLabel, type PackageKind } from '@/lib/packages';
 import { supabase, supabaseEnabled, toE164 } from '@/lib/supabase';
 
 type AppState = {
@@ -36,11 +39,14 @@ type AppState = {
   matches: Group[] | null;
   /** Carona publicada pelo motorista (null = ainda não publicou). */
   myRide: MyRide | null;
+  /** Caixa de entrada, mais nova primeiro. */
+  notifications: AppNotification[];
 };
 
 type AppActions = {
   /** Envia o SMS com o código. `digits` = DDD + número (11 dígitos). */
-  requestCode: (digits: string) => Promise<void>;
+  /** `login`: só entra em conta que já existe; `signup`: cria se não existir. */
+  requestCode: (digits: string, mode?: AuthMode) => Promise<void>;
   /** Confere o código. Devolve para onde o usuário segue. */
   verifyCode: (code: string) => Promise<NextStep>;
   /** Primeiro acesso: nome completo + aceite dos termos. Devolve para onde segue. */
@@ -60,13 +66,19 @@ type AppActions = {
   searchMatches: () => Promise<{ groups: Group[]; empty: api.EmptyReason | null }>;
   /** Grupo da última busca (ou dos dados simulados, sem Supabase). */
   groupById: (id: string | undefined) => Group | undefined;
-  subscribe: (groupId: string) => void;
+  /** Reserva a vaga no pacote escolhido (dia, 1/2/4 semanas ou mês). Pagamento simulado. */
+  subscribe: (groupId: string, pkg: PackageKind) => void;
   cancelSubscription: () => void;
   signOut: () => Promise<void>;
   /** Motorista publica (ou edita) a carona: Edge Function ride-publish, ou local sem Supabase. */
   publishRide: (draft: RideDraft) => Promise<MyRide>;
   /** Pausa/retoma a carona publicada (pausada não aparece para novos passageiros). */
   setRidePaused: (paused: boolean) => Promise<void>;
+  /** Quantas notificações ainda não foram lidas. */
+  unreadCount: number;
+  refreshNotifications: () => Promise<void>;
+  /** Marca como lidas (todas, se `ids` faltar). */
+  markNotificationsRead: (ids?: string[]) => Promise<void>;
 };
 
 const initial: AppState = {
@@ -88,11 +100,40 @@ const initial: AppState = {
   subscription: null,
   matches: null,
   myRide: null,
+  notifications: [],
 };
 
+/**
+ * Junta a lista do servidor com as criadas no aparelho (`local-*`, enquanto o pagamento
+ * é simulado), mais nova primeiro. A do servidor substitui a versão antiga da mesma id.
+ */
+function mergeNotifications(current: AppNotification[], fromServer: AppNotification[]) {
+  const local = current.filter((n) => n.id.startsWith('local-'));
+  return [...local, ...fromServer].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/** Sem servidor: notificação criada no próprio aparelho (modo demonstração). */
+function localNotification(kind: NotificationKind, title: string, body: string, groupId?: string): AppNotification {
+  return {
+    id: `local-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    kind,
+    title,
+    body,
+    data: groupId ? { groupId } : {},
+    readAt: null,
+    createdAt: new Date().toISOString(),
+  };
+}
+
 type NextStep = '/about-you' | '/role' | '/home';
+export type AuthMode = 'login' | 'signup';
 
 const Ctx = createContext<(AppState & AppActions) | null>(null);
+
+/** Data local em AAAA-MM-DD (sem fuso: é o dia da carona). */
+function isoDate(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
 
 function makePin() {
   return String(Math.floor(1000 + Math.random() * 9000));
@@ -162,13 +203,35 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // Notificações do usuário logado: carga inicial, novas em tempo real e token de push.
+  useEffect(() => {
+    const userId = state.userId;
+    if (!supabase || !userId) return;
+    let alive = true;
+    notify
+      .fetchNotifications()
+      .then((list) => alive && setState((s) => ({ ...s, notifications: mergeNotifications(s.notifications, list) })))
+      .catch(() => {});
+    const stop = notify.listenNotifications(userId, (n) =>
+      setState((s) => (s.notifications.some((x) => x.id === n.id) ? s : { ...s, notifications: [n, ...s.notifications] })),
+    );
+    notify.registerPushToken(userId).catch(() => {});
+    return () => {
+      alive = false;
+      stop();
+    };
+  }, [state.userId]);
+
   const value = useMemo<AppState & AppActions>(
     () => ({
       ...state,
 
-      requestCode: async (digits) => {
+      requestCode: async (digits, mode = 'signup') => {
         if (supabase) {
-          const { error } = await supabase.auth.signInWithOtp({ phone: toE164(digits) });
+          const { error } = await supabase.auth.signInWithOtp({
+            phone: toE164(digits),
+            options: { shouldCreateUser: mode === 'signup' },
+          });
           if (error) throw error;
         }
         setState((s) => ({ ...s, phone: digits }));
@@ -192,7 +255,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
           await accountApi.saveFullName(state.userId, fullName);
           await accountApi.acceptLegal();
         }
-        setState((s) => ({ ...s, fullName: fullName.trim(), name: publicName(fullName), onboarded: true }));
+        setState((s) => ({
+          ...s,
+          fullName: fullName.trim(),
+          name: publicName(fullName),
+          onboarded: true,
+          // Com servidor, as boas-vindas vêm do gatilho do banco (migração 0008).
+          notifications: state.userId
+            ? s.notifications
+            : [
+                localNotification(
+                  'welcome',
+                  'Boas-vindas ao Click',
+                  'Cadastre seu trajeto de todo dia para achar quem já passa pelo seu caminho.',
+                ),
+                ...s.notifications,
+              ],
+        }));
         return state.role ? '/home' : '/role';
       },
 
@@ -264,12 +343,49 @@ export function AppProvider({ children }: { children: ReactNode }) {
         return state.matches?.find((g) => g.id === id) ?? (state.online ? undefined : getGroup(id));
       },
 
-      subscribe: (groupId) =>
+      subscribe: (groupId, pkg) => {
+        const group = state.matches?.find((g) => g.id === groupId) ?? (state.online ? undefined : getGroup(groupId));
+        const option = group?.packages.find((p) => p.kind === pkg);
+        if (!group || !option) throw new Error('Pacote indisponível para este grupo.');
+        const period = packagePeriod(group.days, option.rides);
         setState((s) => ({
           ...s,
-          subscription: { groupId, startedAt: new Date().toISOString(), pin: makePin() },
-        })),
-      cancelSubscription: () => setState((s) => ({ ...s, subscription: null })),
+          subscription: {
+            groupId,
+            startedAt: new Date().toISOString(),
+            pin: makePin(),
+            package: pkg,
+            rides: option.rides,
+            totalCents: option.totalCents,
+            periodStart: isoDate(period.start),
+            periodEnd: isoDate(period.end),
+            autoRenew: pkg !== 'day',
+          },
+          // Pagamento ainda simulado: o aviso nasce aqui. Com cobrança real (Fase 2),
+          // vem do gatilho de subscriptions (migração 0008).
+          notifications: [
+            localNotification(
+              'reservation_confirmed',
+              'Reserva confirmada',
+              `${packageLabel(pkg)} com ${group.driver.name}: ${periodLabel(period)}.`,
+              groupId,
+            ),
+            ...s.notifications,
+          ],
+        }));
+        // Lembrete 10 min antes do embarque nos dias da carona (só no celular).
+        notify
+          .schedulePickupReminders({
+            dates: packageRideDates(group.days, option.rides),
+            pickupTime: group.pickup.time,
+            driverName: group.driver.name,
+          })
+          .catch(() => {});
+      },
+      cancelSubscription: () => {
+        notify.cancelPickupReminders().catch(() => {});
+        setState((s) => ({ ...s, subscription: null }));
+      },
 
       publishRide: async (draft) => {
         const ride = state.online ? await driverApi.publishRide(draft) : driverApi.localRide(draft, state.myRide);
@@ -291,6 +407,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
                   arrival: ride.arrival,
                 },
           matches: s.role === 'both' ? s.matches : null,
+          notifications: s.online
+            ? s.notifications
+            : [
+                localNotification(
+                  'ride_published',
+                  'Sua carona está no ar',
+                  'Quem faz o mesmo caminho já pode pedir para entrar. Avisamos quando alguém entrar.',
+                ),
+                ...s.notifications,
+              ],
         }));
         return ride;
       },
@@ -304,8 +430,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
       },
 
       signOut: async () => {
+        notify.cancelPickupReminders().catch(() => {});
+        await notify.unregisterPushToken().catch(() => {});
         if (supabase) await supabase.auth.signOut();
         setState({ ...initial, ready: true });
+      },
+
+      unreadCount: state.notifications.filter((n) => !n.readAt).length,
+
+      refreshNotifications: async () => {
+        if (!state.online || !state.userId) return;
+        const list = await notify.fetchNotifications();
+        setState((s) => ({ ...s, notifications: mergeNotifications(s.notifications, list) }));
+      },
+
+      markNotificationsRead: async (ids) => {
+        const now = new Date().toISOString();
+        const hit = (n: AppNotification) => !n.readAt && (!ids || ids.includes(n.id));
+        if (!state.notifications.some(hit)) return;
+        // Otimista: some o selo na hora; o servidor confirma em seguida.
+        setState((s) => ({ ...s, notifications: s.notifications.map((n) => (hit(n) ? { ...n, readAt: now } : n)) }));
+        if (!state.online || !state.userId) return;
+        // As criadas no aparelho (`local-*`) não existem no banco.
+        const serverIds = ids?.filter((id) => !id.startsWith('local-'));
+        if (serverIds && serverIds.length === 0) return;
+        await notify.markRead(serverIds);
       },
     }),
     [state],
@@ -337,6 +486,8 @@ export function friendlyError(e: unknown): string {
   // Erros do Auth são Error; os do PostgREST/Storage podem vir como objeto { code, message }.
   const err = (e ?? {}) as { message?: string; code?: string };
   const msg = `${err.code ?? ''} ${err.message ?? String(e)}`;
+  if (/otp_disabled|signups not allowed/i.test(msg)) return 'Não achamos uma conta com esse celular.';
+  if (/sms_send_failed|sending.*(sms|otp)/i.test(msg)) return 'Não conseguimos enviar o SMS agora. Tente de novo em instantes.';
   if (/expired|invalid/i.test(msg) && /otp|token/i.test(msg)) return 'Código inválido ou vencido. Confira e tente de novo.';
   if (/rate|too many|security purposes/i.test(msg)) return 'Muitas tentativas. Espere um pouco e tente de novo.';
   if (/email_exists|already been registered|already registered/i.test(msg)) return 'Esse e-mail já está em outra conta.';

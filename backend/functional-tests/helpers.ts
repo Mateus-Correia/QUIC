@@ -513,6 +513,9 @@ const STUBS: Record<string, string> = {
   'expo-crypto': join(STUB_DIR, 'expo-crypto.ts'),
   'expo-image-manipulator': join(STUB_DIR, 'image-manipulator.ts'),
   'react-native-url-polyfill/auto': join(STUB_DIR, 'empty.ts'),
+  'expo-notifications': join(STUB_DIR, 'expo-notifications.ts'),
+  'expo-constants': join(STUB_DIR, 'expo-constants.ts'),
+  'expo-device': join(STUB_DIR, 'expo-device.ts'),
 };
 const STUB_FILES: Record<string, string> = {
   [join(APP_SRC, 'lib', 'supabase.ts')]: join(STUB_DIR, 'supabase.ts'),

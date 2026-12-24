@@ -3,7 +3,8 @@ import { Alert, Pressable, View } from 'react-native';
 
 import { Avatar, Button, Card, Divider, Row, Screen, Stat, T } from '@/components/ui';
 import { compareMonthly } from '@/data/mock';
-import { formatPhone } from '@/lib/format';
+import { brlCents, formatPhone } from '@/lib/format';
+import { reservationLabel } from '@/lib/packages';
 import { useApp } from '@/store/app-store';
 import { space, useTheme } from '@/theme';
 
@@ -49,17 +50,22 @@ export default function Profile() {
 
       <Card>
         <T v="label" muted>
-          Assinatura
+          Sua reserva
         </T>
-        {group ? (
+        {group && subscription ? (
           <>
             <T v="bodyLg">Grupo de {group.driver.name}</T>
-            <T muted>Renova em 30 dias · R$ {group.priceMonth}/mês</T>
+            <T muted>
+              {reservationLabel(subscription)} · {brlCents(subscription.totalCents / 100)}
+            </T>
+            <T v="caption" muted>
+              {subscription.autoRenew ? 'Renova ao fim do período. Cancele quando quiser.' : 'Avulsa: não renova.'}
+            </T>
             <Button
-              title="Cancelar assinatura"
+              title="Cancelar reserva"
               kind="ghost"
               onPress={() =>
-                Alert.alert('Cancelar assinatura?', 'Você mantém a vaga até o fim do período pago.', [
+                Alert.alert('Cancelar reserva?', 'Você mantém a vaga até o fim do período pago.', [
                   { text: 'Manter', style: 'cancel' },
                   { text: 'Cancelar', style: 'destructive', onPress: cancelSubscription },
                 ])
@@ -67,7 +73,7 @@ export default function Profile() {
             />
           </>
         ) : (
-          <T muted>Nenhuma assinatura ativa.</T>
+          <T muted>Nenhuma reserva ativa.</T>
         )}
       </Card>
 

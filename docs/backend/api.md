@@ -114,18 +114,25 @@ Erros: `400 invalid_input`, `422 outside_service_area`.
       "seatsLeft": 2,
       "sharedKm": 2.5,
       "price": {
-        "shareCents": 2141,
-        "sharePerRideCents": 97,
-        "platformFeeCents": 321,
-        "totalCents": 2462,
-        "costPerKm": 0.775,
+        "shareCents": 1843,
+        "sharePerRideCents": 84,
+        "platformFeeCents": 276,
+        "totalCents": 2119,
+        "costPerKm": 0.67,
         "costPerKmCapped": false,
         "sharedKm": 2.5,
         "ridesPerMonth": 22,
         "passengers": 1,
         "occupants": 2,
-        "memo": "Rateio: R$ 0,7750/km × 2,5 km × 22 dias ÷ 2 ocupantes (1 passageiro + motorista) = R$ 21,41. Taxa da plataforma Click (15%, à parte): R$ 3,21. Total: R$ 24,62."
-      }
+        "memo": "Rateio: R$ 0,6700/km × 2,5 km × 22 dias ÷ 2 ocupantes (1 passageiro + motorista) = R$ 18,43. Taxa da plataforma Click (15%, à parte): R$ 2,76. Total: R$ 21,19."
+      },
+      "packages": [
+        { "kind": "day",        "rides": 1,  "shareCents": 84,   "platformFeeCents": 17,  "totalCents": 101,  "perRideCents": 101, "feeRate": 0.2 },
+        { "kind": "week",       "rides": 5,  "shareCents": 419,  "platformFeeCents": 75,  "totalCents": 494,  "perRideCents": 99,  "feeRate": 0.18 },
+        { "kind": "two_weeks",  "rides": 10, "shareCents": 838,  "platformFeeCents": 134, "totalCents": 972,  "perRideCents": 97,  "feeRate": 0.16 },
+        { "kind": "four_weeks", "rides": 20, "shareCents": 1675, "platformFeeCents": 251, "totalCents": 1926, "perRideCents": 96,  "feeRate": 0.15 },
+        { "kind": "month",      "rides": 22, "shareCents": 1843, "platformFeeCents": 276, "totalCents": 2119, "perRideCents": 96,  "feeRate": 0.15 }
+      ]
     }
   ],
   "empty": null
@@ -135,6 +142,7 @@ Erros: `400 invalid_input`, `422 outside_service_area`.
 - `pickup.mode`: `"door"` (o carro passa na sua porta) ou `"route_point"` (ponto na rota do motorista, a até 400 m a pé). Para `route_point`, o app desenha o trajeto a pé.
 - A lista já vem ordenada (desvio → caminhada → horário → avaliação). `match-card-0` é o primeiro.
 - **Preço = rateio** (`docs/seguranca/regulatorio.md`): `shareCents` é a **cota de rateio** (custo/km × km compartilhados × dias ÷ (passageiros + 1)), repassada ao motorista viagem a viagem; `platformFeeCents` é a **taxa da plataforma** (15%, cobrada à parte). O app mostra as duas linhas separadas e o `memo` em "Como calculamos". Não usar "tarifa", "corrida" nem "ganhos" na interface.
+- **Pacotes** (`packages`): o passageiro escolhe por quanto tempo reserva — só um dia, 1, 2 ou 4 semanas, ou o mês (`kind`: `day`, `week`, `two_weeks`, `four_weeks`, `month`). A **cota por viagem é a mesma em todos** (o motorista recebe igual, sem lucro); só a taxa da plataforma muda: 20% no dia avulso, 18% na semana, 16% em 2 semanas e 15% em 4 semanas ou no mês (`backend/matching/pricing.ts`, `PACKAGES` — decisão de negócio, ajustável). O pacote `month` é igual a `price` centavo a centavo. Viagens = dias em comum × semanas (mês = 52/12 semanas).
 - Nunca vem a casa do motorista, a rota completa dele nem dados de outros passageiros.
 - Sem resultados: `matches: []` e
   ```json
@@ -152,12 +160,16 @@ Limite: 20 buscas/hora por usuário (`429 rate_limited`).
 ```json
 {
   "matchToken": "eyJhbGciOi…",
+  "package": "two_weeks",
   "paymentMethod": "pix",
   "cardToken": null,
   "autoRenew": true
 }
 ```
 `cardToken` é o token gerado pelo SDK do provedor no app (o número do cartão nunca passa pelo nosso backend). Obrigatório se `paymentMethod = "card"`.
+`package` é um dos `kind` de `packages` (padrão `month`). O servidor recalcula o preço do pacote; nunca confia no valor do app. O período começa no próximo dia de carona e termina no dia da última viagem coberta; `day` não renova (`autoRenew` é forçado a `false`, regra também no banco, migração 0007).
+
+> **Hoje (demonstração):** a reserva é simulada no app (`subscribe(groupId, package)` no `app-store`), que guarda pacote, viagens, período e total.
 
 **Response `201`**
 ```json
@@ -385,6 +397,29 @@ supabase
 { "tripId": "t-9f21…", "location": { "lat": -27.62, "lng": -48.53 } }
 ```
 `200 { "ok": true, "shareUrl": "https://click.app/v/AbC123", "contactsNotified": 1 }` — grava `trip_events.sos`, avisa o contato de emergência e a central. O botão de ligar para o 190 é nativo no app (não depende do backend).
+
+---
+
+## 10. Notificações — PostgREST + Realtime (sem Edge Function)
+
+As notificações nascem **só no servidor**: gatilhos do banco chamam `public.notify` (migração 0008), que nenhum cliente executa. O app:
+
+- **Lê** as suas: `GET /rest/v1/notifications?select=id,kind,title,body,data,read_at,created_at&order=created_at.desc&limit=50` (a RLS filtra por `user_id = auth.uid()`).
+- **Marca como lidas**: `PATCH /rest/v1/notifications?read_at=is.null` com `{ "read_at": "<agora>" }`. Só a coluna `read_at` pode ser alterada; não há insert nem delete pelo cliente.
+- **Recebe em tempo real**: canal `postgres_changes` (`INSERT` em `public.notifications`, filtro `user_id=eq.<id>`).
+- **Registra o aparelho para push**: `POST /rest/v1/push_tokens` `{ token, user_id, platform }` com `on_conflict=token` e "ignorar duplicados". O dono de um token não muda pelo app.
+
+| `kind` | Para quem | Quando |
+|---|---|---|
+| `welcome` | titular | nome gravado pela primeira vez (`profile_private`) |
+| `ride_published` | motorista | carona criada (`groups` insert) |
+| `member_joined` / `member_left` | motorista | passageiro entrou / saiu ou foi removido |
+| `group_paused` / `group_resumed` / `group_closed` | passageiros do grupo | motorista pausou, retomou ou encerrou |
+| `reservation_confirmed` | passageiro | reserva ficou `active` (pagamento aprovado) |
+
+`data` leva só ids (ex.: `{ "groupId": "…" }`), nunca dados pessoais. O texto usa o nome público.
+
+**No aparelho** (`app/src/lib/notifications.ts`, `expo-notifications`): lembrete local 10 min antes do embarque nos dias da carona (agendado ao reservar, apagado ao cancelar ou sair); tocar na notificação abre a tela certa. **Push remoto** (Expo Push API) fica para a Edge Function `notify-push` da Fase 2, que lê as linhas novas e os tokens; precisa de build de desenvolvimento e do `projectId` do EAS.
 
 ---
 

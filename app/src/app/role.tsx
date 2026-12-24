@@ -45,7 +45,7 @@ export default function RoleScreen() {
         />
       }>
       <T v="h1">Como você vai usar o Click?</T>
-      <T muted>Dá para mudar depois no seu perfil.</T>
+      <T muted>Dá para mudar depois em Perfil → Editar conta.</T>
       {error && (
         <T v="caption" color={c.danger}>
           {error}

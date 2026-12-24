@@ -48,7 +48,7 @@ test('Costeira → Centro casa com Ana (Campeche → Centro) dentro de todas as 
   // Rateio: 1 passageiro + motorista = 2 ocupantes; taxa à parte da cota.
   assert.equal(m.priceBreakdown.passengers, 1);
   assert.equal(m.priceBreakdown.occupants, 2);
-  assert.ok(Math.abs(m.priceBreakdown.costShare - (0.775 * m.priceBreakdown.sharedKm * 22) / 2) < 0.5); // sharedKm exibido com 1 casa
+  assert.ok(Math.abs(m.priceBreakdown.costShare - (0.67 * m.priceBreakdown.sharedKm * 22) / 2) < 0.5); // sharedKm exibido com 1 casa
   assert.equal(m.monthlyPrice, Math.round((m.priceBreakdown.costShare + m.priceBreakdown.platformFee) * 100) / 100);
   assert.ok(m.sharedKm > 5 && m.sharedKm < 10);
 });

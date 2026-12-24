@@ -240,6 +240,29 @@ flowchart LR
   só com "sou eu" marcado e a **prévia da rota** apenas no trecho do passageiro, com as
   pontas cortadas (seção 7.5).
 
+### 4.3 Preço e tempo: premissas e fontes (revisão de dez/2026)
+
+| Premissa | Valor | Fonte |
+|---|---|---|
+| Gasolina comum | R$ 6,50/L | ANP, Síntese Semanal 50/2026, Florianópolis (06–12/12/2026) |
+| Consumo urbano | 13 km/L | Inmetro PBEV 2026: carros 1.0 comuns fazem 13,3–13,6 km/L na cidade (usamos 13, conservador) |
+| Desgaste e manutenção | R$ 0,17/km | Canaltech (04/2026): ~R$ 200/mês para ~1.200 km/mês num Onix |
+| Custo por km | **R$ 0,67** (teto público R$ 0,90) | 6,50 ÷ 13 + 0,17 |
+| Distância por estrada | linha reta × 1,4 | Google Maps, Trindade (UFSC) → Sapiens Parque: 24,7–25,1 km para ~17,8 km em linha reta |
+| Tempo de carro | 45 km/h + 30 s por trecho | Google Maps, mesmo trajeto, chegada às 8h: 20–35 min (contrafluxo pela SC-401) |
+| Ônibus | R$ 6,20 (cartão) / R$ 7,70 (Pix) | Tarifas de Florianópolis desde 01/01/2026; o mesmo trajeto leva ~1 h 22 min com troca no TICAN |
+| Corrida por app | estimativa (R$ 6 + R$ 2,10/km) | **não confirmado**: a estimativa oficial exige login; trate como ordem de grandeza |
+
+Exemplo, Trindade → Sapiens Parque, 2 passageiros, seg–sex: ~25 km e ~34 min (antes: 22 km e 46 min).
+Mês R$ 140,69 (R$ 6,39 por viagem); dia avulso R$ 6,67. Parecido com o ônibus no preço, com
+menos da metade do tempo. A referência de carona de estrada (BlaBlaCar) é ~R$ 0,15–0,17/km por
+passageiro; aqui a cota sai ~R$ 0,22/km por passageiro (R$ 0,26 com a taxa), porque a cidade gasta
+mais por km que a estrada.
+
+Os valores ficam em `backend/matching/pricing.ts` (`DEFAULT_PRICING`) e
+`backend/matching/travel.ts` (`FLORIPA_TRAVEL`). Revisar a cada trimestre (preço da ANP) e
+trocar a estimativa de tempo por um roteador de verdade (OSRM) quando houver servidor para ele.
+
 ---
 
 ## 5. Banco de dados
@@ -530,6 +553,8 @@ alguém em `pending_payment`, `active` ou `paused`, o banco recusa com `has_memb
 | `0004_publish_ride.sql` | Limites do motorista, paradas da rota, `my_driver_ride`, publicar/pausar |
 | `0005_security_hardening.sql` | Permissões por coluna e correções dos testes de segurança |
 | `0006_account.sql` | Aceite dos termos, regras do nome, nome público gerado, foto no Storage, contato de confiança |
+| `0007_packages.sql` | Pacote da reserva (`subscriptions.package`: dia, 1/2/4 semanas, mês); dia avulso sem renovação |
+| `0008_notifications.sql` | Caixa de notificações, tokens de push, `notify()` só do servidor e gatilhos (boas-vindas, carona, entrada/saída, pausa, reserva) |
 
 ---
 

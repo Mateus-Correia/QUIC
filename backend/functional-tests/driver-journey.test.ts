@@ -143,7 +143,7 @@ describe('Jornada do motorista (API local)', { skip: down ?? false, timeout: 300
     assert.equal(m.price.passengers, 1);
     assert.equal(m.driverArrival, '08:00');
     // 13 km/l: 6,30/13 + 0,25 = 0,7346 → abaixo do teto
-    assert.equal(m.price.costPerKm, 0.7346);
+    assert.equal(m.price.costPerKm, 0.67); // Mobi 13 km/l: 6,50/13 + 0,17
     // prévia sem as pontas da motorista
     for (const pt of m.routePreview) {
       assert.ok(metersBetween(pt, A) >= 490 && metersBetween(pt, B) >= 490);

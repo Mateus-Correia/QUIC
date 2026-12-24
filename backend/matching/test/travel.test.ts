@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CachedProvider,
+  FLORIPA_TRAVEL,
   HaversineProvider,
   PLACES,
   distanceToPolylineMeters,
@@ -25,6 +26,24 @@ test('HaversineProvider: km × 1,3 de sinuosidade, 30 km/h por padrão', () => {
   const fast = new HaversineProvider({ speedKmh: 60 });
   assert.ok(Math.abs(fast.minutes(PLACES.campeche, PLACES.centro) * 2 - p.minutes(PLACES.campeche, PLACES.centro)) < 1e-9);
   assert.throws(() => new HaversineProvider({ sinuosity: 0.9 }), RangeError);
+});
+
+test('FLORIPA_TRAVEL: Trindade (UFSC) → Sapiens Parque fica perto do Google Maps (24,7–25,1 km; 20–35 min)', () => {
+  const p = new HaversineProvider(FLORIPA_TRAVEL);
+  const ufsc = { lat: -27.6005, lng: -48.5195 };
+  const sapiens = { lat: -27.4405, lng: -48.5005 };
+  const km = p.km(ufsc, sapiens);
+  const min = p.minutes(ufsc, sapiens);
+  assert.ok(km > 23 && km < 27, `${km} km`);
+  assert.ok(min >= 20 && min <= 36, `${min} min`);
+  // trecho curto num bairro: alguns minutos, não segundos
+  const near = { lat: -27.5905, lng: -48.5195 };
+  assert.ok(p.minutes(ufsc, near) > 1.5 && p.minutes(ufsc, near) < 8);
+  // parada fixa, quando configurada, soma por trecho
+  assert.ok(Math.abs(new HaversineProvider({ ...FLORIPA_TRAVEL, stopMinutes: 1 }).minutes(ufsc, sapiens) - min - 1) < 1e-9);
+  // mesmo ponto não cobra a parada
+  assert.equal(new HaversineProvider({ stopMinutes: 1 }).minutes(ufsc, ufsc), 0);
+  assert.throws(() => new HaversineProvider({ stopMinutes: -1 }), RangeError);
 });
 
 test('CachedProvider memoiza sem mudar o resultado', () => {

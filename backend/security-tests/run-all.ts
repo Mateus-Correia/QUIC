@@ -14,5 +14,6 @@ await import('./auth.test.ts');
 await import('./anon-e-funcoes.test.ts');
 await import('./rls.test.ts');
 await import('./conta.test.ts');
+await import('./notificacoes.test.ts');
 await import('./edge-functions.test.ts');
 await import('./match-privacy.test.ts');

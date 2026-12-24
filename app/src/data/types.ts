@@ -1,3 +1,5 @@
+import type { PackageKind, PackageOption } from '@/lib/packages';
+
 export type DayKey = 'seg' | 'ter' | 'qua' | 'qui' | 'sex' | 'sab' | 'dom';
 
 export const DAYS: { key: DayKey; label: string }[] = [
@@ -87,10 +89,21 @@ export type Group = {
   dropoffPoint?: LatLng;
   /** Caminho do motorista sem ~500 m em cada ponta (LGPD M2), para desenhar no mapa. */
   routePreview?: LatLng[];
+  /** Pacotes que dá para reservar (dia, 1/2/4 semanas, mês), do mais curto ao mais longo. */
+  packages: PackageOption[];
 };
 
 export type Subscription = {
   groupId: string;
   startedAt: string; // ISO
   pin: string;
+  package: PackageKind;
+  /** Viagens de ida cobertas. */
+  rides: number;
+  totalCents: number;
+  /** Primeiro e último dia de carona do pacote (ISO, data local). */
+  periodStart: string;
+  periodEnd: string;
+  /** Pacote de um dia não renova. */
+  autoRenew: boolean;
 };

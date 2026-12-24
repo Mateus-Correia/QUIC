@@ -186,3 +186,24 @@ test('prévia da rota: rota curta demais para esconder as pontas não é enviada
   };
   assert.deepEqual(routePreview(toDriver(short)), []);
 });
+
+test('pacotes na resposta: dia, 1, 2 e 4 semanas e mês; o mês é o preço mensal', () => {
+  const { matches } = buildMatches(me, [marina], 10);
+  const m = matches[0];
+  assert.deepEqual(
+    m.packages.map((p) => p.kind),
+    ['day', 'week', 'two_weeks', 'four_weeks', 'month'],
+  );
+  assert.deepEqual(
+    m.packages.map((p) => p.rides),
+    [1, 5, 10, 20, 22],
+  );
+  const month = m.packages.find((p) => p.kind === 'month')!;
+  assert.equal(month.totalCents, m.price.totalCents);
+  for (const p of m.packages) {
+    assert.equal(p.totalCents, p.shareCents + p.platformFeeCents);
+    assert.ok(p.perRideCents > 0);
+  }
+  // por viagem, o avulso custa mais que o mês (taxa 20% × 15%)
+  assert.ok(m.packages[0].perRideCents > month.perRideCents);
+});
